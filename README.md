@@ -33,7 +33,7 @@ Knightline's own limits, fitted to chess.com's labels, came out close: 2.5, 6, 1
 
 Known gaps:
 - The opening book is smaller than chess.com's. In strong players' games it marks about a third fewer Book moves.
-- Brilliant is unreliable, because there were only 3 examples to learn from.
+- Brilliant is cautious. Against 87 chess.com reviews it finds 9 of 25 and marks 3 that chess.com did not.
 - The first review downloads the 94 MB engine. After that it comes from the browser's cache.
 
 Knightline is not affiliated with chess.com.

@@ -9,7 +9,7 @@ const logic = script.slice(0, script.indexOf('/* ---------- drawing'));
 
 let legal = 30;
 class Chess { fen() { return 'start' } moves() { return Array(legal).fill({}) } }
-const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
+const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,sacrifice(h){hanging=()=>h},setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
 
 const mv = { from: 'e2', to: 'e4', color: 'w' };
 function label(before, after, n = 30) {
@@ -33,6 +33,13 @@ test('the only good move is Great, unless it is a capture', () => {
   assert.equal(label({ ...r, cp2: 0 }, { cp: -20 }), 'Best');
   mv.captured = 'p';
   try { assert.equal(label(r, { cp: -20 }), 'Best') } finally { delete mv.captured }
+});
+test('a sacrifice is Brilliant only when it was needed to win', () => {
+  page.sacrifice({ v: 5, p: 'r' });
+  try {
+    assert.equal(label({ cp: 300, pv: ['e2e4'], cp2: 100 }, { cp: -300 }), 'Brilliant');
+    assert.equal(label({ cp: 774, pv: ['d2d4'], cp2: 762 }, { cp: -760 }), 'Excellent');
+  } finally { page.sacrifice({ v: 0, p: null }) }
 });
 test('only legal move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }, 1), 'Forced'));
 test('blunder', () => assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Blunder'));

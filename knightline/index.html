@@ -375,7 +375,7 @@ function parse(txt){
 }
 /* Label limits fitted to 33 chess.com Game Reviews (1,962 moves) using this engine at depth 14, then checked against
    54 more from stronger players. chess.com publishes 2/5/10/20. */
-const T={k:.0036,cap:600,excellent:2.5,good:6,inaccuracy:11,mistake:20,great:25,only:10,gift:16,slack:0,keep:45,lost:20,lostCp:200};
+const T={k:.0036,cap:600,excellent:2.5,good:6,inaccuracy:11,mistake:20,great:25,only:10,spare:85,gift:16,slack:0,keep:45,lost:20,lostCp:200};
 /* Accuracy has its own, flatter win-chance curve. It is fitted to 189 reviewed games of players rated 125 to 3,460. */
 const A={k:.0028,cap:700,rate:.05,scale:2.2};
 /* Estimated rating for one game, fitted to 174 Game Ratings from chess.com. It follows the level of the whole game, so
@@ -430,7 +430,9 @@ function classify(){
    if(drop>T.inaccuracy&&prevDrop>=T.gift&&wa>=wb-prevDrop-T.slack)c='Miss';
    else if((c==='Mistake'||c==='Blunder')&&wa>=T.keep)c='Miss';
   }
-  if(['Best','Great','Excellent'].includes(c)&&drop<=T.excellent&&wa>=50){
+  /* Brilliant: a real sacrifice that works, when the next best move would not be completely winning as well. */
+  const spare=b.cp2==null?0:grade({cp:b.cp2,mate:b.mate2});
+  if(['Best','Great','Excellent'].includes(c)&&drop<=T.excellent&&wa>=50&&spare<=T.spare){
    const h=hanging(fens[i+1]);
    if(h.v>=5&&h.p!=='p'&&h.v-(m.captured?VAL[m.captured]:0)>=2)c='Brilliant';
   }
