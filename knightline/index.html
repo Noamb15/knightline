@@ -691,7 +691,7 @@ $('paste').onclick=async()=>{
 const submitPaste=()=>{const bad=loadText($('pgn').value);if(bad)$('pmsg').textContent=bad};
 $('fPaste').onsubmit=e=>{e.preventDefault();submitPaste()};
 $('pgn').addEventListener('paste',()=>setTimeout(submitPaste));
-addEventListener('paste',e=>{if(phase==='loading'||document.querySelector('dialog[open]'))return;const bad=loadText(e.clipboardData.getData('text'));if(bad)openPaste(bad)});
+addEventListener('paste',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||phase==='loading'||document.querySelector('dialog[open]'))return;const bad=loadText(e.clipboardData.getData('text'));if(bad)openPaste(bad)});
 $('file').onclick=()=>$('pgnfile').click();
 $('pgnfile').onchange=e=>{const f=e.target.files[0];readFile(f);e.target.value=''};
 $('sample').onclick=()=>loadText(SAMPLE);
