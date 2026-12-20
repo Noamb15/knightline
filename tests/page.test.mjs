@@ -9,7 +9,7 @@ const logic = script.slice(0, script.indexOf('/* ---------- drawing'));
 
 let legal = 30;
 class Chess { fen() { return 'start' } moves() { return Array(legal).fill({}) } }
-const page = new Function('Chess', 'document', logic + ';return{classify,set(g){G=g},get(){return G.cls}}')(Chess, {});
+const page = new Function('Chess', 'document', logic + ';return{classify,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
 
 const mv = { from: 'e2', to: 'e4', color: 'w' };
 function label(before, after, n = 30) {
@@ -50,3 +50,23 @@ test('castling written as king takes rook', () => {
 });
 test('castling written as a king move', () => assert.equal(decoded('eg', { e1: K, h1: R }), 'e1g1'));
 test('promotion', () => assert.equal(decoded('W~'), 'a7a8q'));
+
+/* Opening book, using real positions and the shipped book file. */
+const bookFile = JSON.parse(readFileSync(new URL('../knightline/openings.json', import.meta.url), 'utf8'));
+const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
+const odd = 'rnbqkbnr/1ppppppp/p7/8/8/7P/PPPPPPP1/RNBQKBNR w KQkq - 0 2';
+function bookLabel(fen, after) {
+  legal = 30; page.setBook(bookFile);
+  page.set({ fens: ['a', fen], moves: [mv], res: [{ cp: 20, pv: ['d2d4'] }, { cp: after }], cls: [] });
+  page.classify(); page.setBook({ names: [], pos: '' });
+  return page.get()[0];
+}
+test('opening move is Book and has a name', () => {
+  const r = bookLabel(e4, 120);
+  assert.equal(r.c, 'Book'); assert.equal(r.opening, "King's Pawn Game");
+});
+test('a position outside the book is graded normally, with a little more room early on', () => {
+  assert.equal(bookLabel(odd, 120).c, 'Good');
+  assert.equal(bookLabel(odd, 170).c, 'Inaccuracy');
+});
+test('a real blunder is never hidden by the book', () => assert.equal(bookLabel(e4, 900).c, 'Blunder'));

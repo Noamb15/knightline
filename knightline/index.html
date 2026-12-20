@@ -156,6 +156,8 @@ dialog h2{font-size:22px;font-weight:700;line-height:1.2}
 dialog ol{margin:0;padding-left:22px;display:grid;gap:8px}
 textarea{width:100%;height:190px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:16px;line-height:1.4}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{grid-template-columns:1fr 1fr 48px}.three .btn{padding:0 8px}
+#opening:empty{display:none}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chips button{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border-radius:10px;background:var(--bg);color:var(--mute);font-weight:500}
 .chips button .ic{filter:grayscale(1);opacity:.45}
@@ -236,6 +238,7 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
   <div class="body" id="vReport" hidden>
    <div><p class="small mute" style="margin-bottom:6px">Whose moves do you want to review?</p><div class="seg" id="me"></div></div>
    <div class="graph" id="g1"></div>
+   <p id="opening"></p>
    <div id="score"></div>
   </div>
   <div class="foot" id="fReport" hidden>
@@ -247,7 +250,7 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
    <div class="coach" id="coach" aria-live="polite"></div>
    <div class="graph" id="g2"></div>
    <div id="moves"></div>
-   <div class="two"><button class="btn sm" id="back" type="button">See report</button><button class="btn sm" id="stops2" type="button">Choose stops</button></div>
+   <div class="two three"><button class="btn sm" id="back" type="button">See report</button><button class="btn sm" id="stops2" type="button">Choose stops</button><button class="btn sm" id="mute" type="button"></button></div>
   </div>
   <div class="foot ctlwrap" id="fCtl" hidden>
    <div class="ctl">
@@ -290,7 +293,7 @@ const SAMPLE=`[Event "Play vs Bot"]
 [WhiteElo "700"]
 
 1. g3 e5 2. Nc3 d5 3. Nf3 Nc6 4. d4 exd4 5. Bg5 f6 6. Bh4 dxc3 7. bxc3 g5 8. Bg2 gxh4 9. gxh4 d4 10. Nxd4 Bc5 11. e4 Nxd4 12. cxd4 Bxd4 13. Qxd4 Qxd4 14. Rd1 Qb4+ 15. Ke2 Bg4+ 16. Kd3 Bxd1 17. Rxd1 O-O-O+ 18. Ke2 Qb5+ 19. c4 Qxc4+ 20. Kf3 Rxd1 21. Kg3 Rd3+ 22. f3 Nh6 23. Kh3 Rg8 24. Bf1 Rxf3# 0-1`;
-const LABELS={Brilliant:['!!','#0fa3a3'],Great:['!','#4b82d8'],Best:['star','#4f9d3f'],Forced:['arrow','#7d8794'],Excellent:['two','#6aa84f'],Good:['one','#82947c'],Inaccuracy:['?!','#c98f0a'],Miss:['x','#a85cc4'],Mistake:['?','#e07326'],Blunder:['??','#d63a36']};
+const LABELS={Brilliant:['!!','#0fa3a3'],Great:['!','#4b82d8'],Book:['book','#a07a4f'],Best:['star','#4f9d3f'],Forced:['arrow','#7d8794'],Excellent:['two','#6aa84f'],Good:['one','#82947c'],Inaccuracy:['?!','#c98f0a'],Miss:['x','#a85cc4'],Mistake:['?','#e07326'],Blunder:['??','#d63a36']};
 const ORDER=Object.keys(LABELS);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -341,7 +344,7 @@ function parse(txt){
  return {head,moves,fens};
 }
 /* Thresholds fitted to 33 chess.com Game Reviews (1,962 moves) using this engine at depth 14. */
-const T={k:.0026,cap:800,excellent:3.5,good:8,inaccuracy:13,mistake:22,great:25,gift:20,slack:3,keep:45,lost:20,lostCp:350,acc:.068};
+const T={k:.0026,cap:800,excellent:3.5,good:8,goodEarly:10,early:12,inaccuracy:13,mistake:22,great:25,gift:20,slack:3,keep:45,lost:20,lostCp:350,acc:.068};
 const VAL={p:1,n:3,b:3,r:5,q:9,k:0};
 const curve=cp=>50+50*(2/(1+Math.exp(-T.k*Math.max(-T.cap,Math.min(T.cap,cp))))-1);
 /* Win chance for grading. Any mate beats any centipawn score, and a faster mate beats a slower one. */
@@ -355,22 +358,30 @@ const flipScore=r=>r.mate==null?{cp:-r.cp}:{mate:r.mate<=0?1-r.mate:-r.mate};
 function see(g,sq){let best=0;for(const m of g.moves({verbose:true}))if(m.to===sq&&m.captured){g.move(m);const v=VAL[m.captured]+(m.promotion?VAL[m.promotion]-1:0)-see(g,sq);g.undo();if(v>best)best=v}return best}
 /* Most material the side to move can win with one capture sequence. */
 function hanging(fen){const g=new Chess(fen),sq={};for(const m of g.moves({verbose:true}))if(m.captured)sq[m.to]=m.captured;let best={v:0,p:null};for(const q in sq){const v=see(g,q);if(v>best.v)best={v,p:sq[q]}}return best}
+/* Opening book: openings.json holds a short key for every position in the lichess opening list. */
+let book=null;
+const bookKey=fen=>{let h=0x811c9dc5;for(const c of fen.split(' ').slice(0,2).join(' '))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(36)};
+function setBook(j){const pos=new Map();for(const x of j.pos.split(' ')){const [k,n]=x.split(':');pos.set(k,n===undefined?-1:+n)}book={names:j.names,pos}}
+async function loadBook(){if(book)return;try{const r=await fetch('openings.json');if(r.ok)setBook(await r.json())}catch(e){}}
 function classify(){
- const {fens,moves,res}=G;G.cls=[];let prevDrop=0;
+ const {fens,moves,res}=G;G.cls=[];G.opening='';let prevDrop=0,inBook=!!book;
  moves.forEach((m,i)=>{
   const b=res[i],n=res[i+1],best=b.pv?b.pv[0]:null,played=m.from+m.to+(m.promotion||'');
   const isTop=played===best,mates=n.mate===0,after=flipScore(n);
   const wb=grade(b),wa=isTop?wb:grade(after),drop=Math.max(0,wb-wa);
   const mateIn=b.mate>0?b.mate:0,mateNow=after.mate>0?after.mate:0;
   let c;
-  if(new Chess(fens[i]).moves().length===1)c='Forced';
+  if(inBook){const n=book.pos.get(bookKey(fens[i+1]));if(n===undefined||drop>T.inaccuracy)inBook=false;else if(n>=0)G.opening=book.names[n]}
+  if(inBook)c='Book';
+  else if(new Chess(fens[i]).moves().length===1)c='Forced';
   else if(isTop||mates)c=prevDrop>=T.great?'Great':'Best';
   else if(mateIn&&mateNow){
    const late=mateNow-mateIn;
    c=late<=1?'Excellent':late===2?(mateIn===1?'Miss':mateIn===2?'Good':'Excellent'):mateIn<=2?'Miss':'Good';
   }else if(mateIn&&mateIn<=3)c='Miss';
   else{
-   c=drop<=T.excellent?'Excellent':drop<=T.good?'Good':drop<=T.inaccuracy?'Inaccuracy':drop<=T.mistake?'Mistake':'Blunder';
+   /* This engine is noisy in the opening, so the first 6 moves of each side get a little more room. */
+   c=drop<=T.excellent?'Excellent':drop<=(i<T.early?T.goodEarly:T.good)?'Good':drop<=T.inaccuracy?'Inaccuracy':drop<=T.mistake?'Mistake':'Blunder';
    /* Already losing: win chance barely moves, so look at what else was thrown away. */
    if(drop<=T.inaccuracy&&wb<T.lost&&b.mate==null&&(after.mate==null?b.cp-after.cp>=T.lostCp:after.mate<0&&after.mate>=-3))c='Mistake';
    /* Miss: you hand back what the opponent just gave you, or drop a win but are still fine. */
@@ -381,7 +392,7 @@ function classify(){
    const h=hanging(fens[i+1]);
    if(h.v>=5&&h.p!=='p'&&h.v-(m.captured?VAL[m.captured]:0)>=2)c='Brilliant';
   }
-  G.cls.push({c,acc:100*Math.exp(-T.acc*drop),drop,best,side:m.color});prevDrop=drop;
+  G.cls.push({c,opening:G.opening,acc:100*Math.exp(-T.acc*drop),drop,best,side:m.color});prevDrop=drop;
  });
 }
 /* ---------- drawing ---------- */
@@ -402,6 +413,7 @@ function pieceSvg(p){
 const GL={star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5l3.2 6.9 7.5.9-5.5 5.1 1.5 7.4-6.7-3.7-6.7 3.7 1.5-7.4-5.5-5.1 7.5-.9z"/></svg>',
  two:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M1.5 13l5 5L17 6.5M11.5 18L22.5 6.5"/></svg>',
  one:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M3 12.5l6 6L21 6"/></svg>',
+ book:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6C8.5 4.2 5 3.8 1.5 4.2v14.3c3.5-.4 7 0 9.5 1.8zM13 6c2.5-1.8 6-2.2 9.5-1.8v14.3c-3.5-.4-7 0-9.5 1.8z"/></svg>',
  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4.5"><path d="M5 5l14 14M19 5L5 19"/></svg>',
  arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M2 12h18M13 5l7 7-7 7"/></svg>'};
 const ic=k=>`<span class="ic" style="--c:${LABELS[k][1]}">${GL[LABELS[k][0]]||LABELS[k][0]}</span>`;
@@ -517,9 +529,10 @@ function explain(i){
   else if(gain>=2&&bm.to===m.to)out.push(gain>=VAL[m.captured]?`It wins the ${PN[m.captured]} on ${m.to}.`:`It wins material on ${m.to}.`);
   else if(gap>=13)out.push('Every other move was clearly worse.');
   else out.push('This is the move the engine would play.');
- }else if(c.c==='Forced')out.push('It was the only legal move.');
+ }else if(c.c==='Book')out.push(c.opening?`A known opening move: ${c.opening}.`:'A known opening move.');
+ else if(c.c==='Forced')out.push('It was the only legal move.');
  else out.push(bm&&!isBest?`A solid move. ${bm.san} was slightly stronger.`:'A solid move.');
- return {out,tip:mine?tip:'',bm:isBest||!bm?null:bm};
+ return {out,tip:mine?tip:'',bm:isBest||!bm||c.c==='Book'?null:bm};
 }
 function drawCoach(){
  const el=$('coach');
@@ -533,7 +546,7 @@ function drawCoach(){
  if(!ply){el.style.setProperty('--c','#b3aa9d');el.innerHTML=`<h3>Ready when you are</h3><p>Press play. The game runs and stops at ${both?'the key moves of both players':esc(player(G.me))+"'s key moves"}.</p>`;return}
  const i=ply-1,c=G.cls[i],e=evalOf(ply),x=explain(i),end=ply===G.moves.length;
  el.style.setProperty('--c',LABELS[c.c][1]);
- const art=c.c==='Best'?'the best move':c.c==='Excellent'||c.c==='Good'||c.c==='Forced'?c.c.toLowerCase():(c.c==='Inaccuracy'?'an ':'a ')+c.c.toLowerCase()+(TOP.includes(c.c)?' move':'');
+ const art=c.c==='Best'?'the best move':c.c==='Book'?'a book move':c.c==='Excellent'||c.c==='Good'||c.c==='Forced'?c.c.toLowerCase():(c.c==='Inaccuracy'?'an ':'a ')+c.c.toLowerCase()+(TOP.includes(c.c)?' move':'');
  el.innerHTML=`<h3>${ic(c.c)}<span>${esc(G.moves[i].san)} is ${art}</span><em>${e.t}</em></h3><p>${esc(x.out.join(' '))}</p>${x.tip?`<p class="tip">${x.tip}</p>`:''}${playing?'':`<div class="acts">${x.bm?'<button class="btn" data-a="best" type="button">Show best move</button>':''}${end?'<button class="btn go" data-a="report" type="button">See report</button>':'<button class="btn go" data-a="go" type="button">Continue</button>'}</div>`}`;
 }
 function drawMoves(){
@@ -551,6 +564,7 @@ function drawReport(){
  $('me').innerHTML=['w','b'].map(s=>`<button type="button" data-s="${s}" aria-pressed="${G.me===s}">${esc(player(s))}</button>`).join('');
  const cnt=(s,k)=>sideCls(s).filter(c=>c.c===k).length,cell=n=>`<td class="${n?'':'zero'}">${n}</td>`;
  $('score').innerHTML=`<table class="score"><thead><tr><th>${esc(player('w'))}</th><th></th><th>${esc(player('b'))}</th></tr></thead><tbody><tr class="ac"><td><b>${accuracyOf('w').toFixed(1)}</b></td><td>Accuracy</td><td><b>${accuracyOf('b').toFixed(1)}</b></td></tr>${ORDER.map(k=>`<tr>${cell(cnt('w',k))}<td>${ic(k)}<span>${k}</span></td>${cell(cnt('b',k))}</tr>`).join('')}</tbody></table>`;
+ $('opening').textContent=G.opening?'Opening: '+G.opening:book?'':'The opening book did not load, so opening moves are graded like any other move.';
  drawGraph('g1');
 }
 function render(still){
@@ -565,15 +579,40 @@ function render(still){
  if(phase==='review'){drawCoach();drawGraph('g2',true);drawMoves();$('playb').innerHTML=playing?PAUSE:PLAY;$('playb').setAttribute('aria-label',playing?'Pause':'Play')}
 }
 
+/* ---------- sounds ---------- */
+/* Made in the browser, so there are no audio files to load. */
+let muted=mem.get('muted',false),audio=null;
+const soundFor=m=>/#$/.test(m.san)?'mate':/\+$/.test(m.san)?'check':m.captured?'capture':'move';
+function makeSound(ctx,kind,t){
+ const out=ctx.createGain();out.gain.value=.8;out.connect(ctx.destination);
+ const env=(g,at,peak,len)=>{g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(peak,at+.003);g.gain.exponentialRampToValueAtTime(.0001,at+len)};
+ /* A wooden knock: a short burst of noise plus a low thud. */
+ const knock=(at,tone,vol,bright)=>{
+  const n=Math.floor(ctx.sampleRate*.05),b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type='bandpass';f.frequency.value=bright;f.Q.value=1.2;env(g,at,vol,.045);s.connect(f).connect(g).connect(out);s.start(at);
+  const o=ctx.createOscillator(),h=ctx.createGain();o.frequency.setValueAtTime(tone*1.6,at);o.frequency.exponentialRampToValueAtTime(tone,at+.03);env(h,at,vol*.8,.11);o.connect(h).connect(out);o.start(at);o.stop(at+.13);
+ };
+ const bell=(at,hz,vol,len)=>{for(const [k,v] of [[1,1],[2,.25]]){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=hz*k;env(g,at,vol*v,len);o.connect(g).connect(out);o.start(at);o.stop(at+len+.02)}};
+ if(kind==='move')knock(t,170,.6,1500);
+ else if(kind==='capture'){knock(t,240,.7,3200);knock(t+.055,130,.75,1100)}
+ else if(kind==='check'){knock(t,170,.5,1500);bell(t+.03,880,.26,.2);bell(t+.13,1175,.26,.32)}
+ else{knock(t,130,.75,1100);[523,659,784,1047].forEach((hz,i)=>bell(t+.08+i*.11,hz,.24,i===3?.9:.35))}
+}
+function sound(m){
+ if(muted||!m)return;
+ try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume();makeSound(audio,soundFor(m),audio.currentTime+.01)}catch(e){}
+}
+function drawMute(){const b=$('mute');b.setAttribute('aria-label',muted?'Turn sound on':'Turn sound off');b.title=b.getAttribute('aria-label');b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path d="${muted?'M16 9l6 6M22 9l-6 6':'M15.5 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12'}"/></svg>`}
+
 /* ---------- guided review ---------- */
 function halt(){playing=false;clearTimeout(timer)}
-function go(k){halt();line=null;ply=Math.max(0,Math.min(G.moves.length,k));render()}
+function go(k){halt();const was=line?-1:ply;line=null;ply=Math.max(0,Math.min(G.moves.length,k));render();if(ply>was)sound(G.moves[ply-1])}
 const stopsAt=i=>stops.has(G.cls[i].c)&&(both||G.cls[i].side===G.me);
 function tick(){
  if(!playing)return;
  ply++;
  if(ply>=G.moves.length||stopsAt(ply-1))playing=false;
- render();
+ render();sound(G.moves[ply-1]);
  if(playing)timer=setTimeout(tick,+$('speed').value);
 }
 function play(){
@@ -588,9 +627,9 @@ function showBest(){
  for(const u of G.res[i].pv.slice(0,6)){const m=g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(!m)break;moves.push(m);fens.push(g.fen())}
  if(!moves.length)return;
  const L=line={i,fens,moves,step:0};render();
- timer=setTimeout(()=>{if(line===L&&!L.step){L.step=1;render()}},900);
+ timer=setTimeout(()=>{if(line===L&&!L.step){L.step=1;render();sound(L.moves[0])}},900);
 }
-function stepLine(){clearTimeout(timer);if(line.step<line.moves.length){line.step++;render()}}
+function stepLine(){clearTimeout(timer);if(line.step<line.moves.length){line.step++;render();sound(line.moves[line.step-1])}}
 
 /* ---------- loading a game ---------- */
 const empty=()=>({fens:[new Chess().fen()],moves:[],res:[],cls:[],head:{},me:'w'});
@@ -614,7 +653,8 @@ async function analyze(p,gid){
      done++;$('prog').style.transform=`scaleX(${done/N})`;$('status').textContent=`Checked ${done} of ${N} positions`;drawGraph('g0');
     }
    };
-   await Promise.all((await engines()).map(work));
+   const [E]=await Promise.all([engines(),loadBook()]);
+   await Promise.all(E.map(work));
    if(id!==token)return;
    classify();saveScore();phase='report';ply=G.moves.length;render();
   }catch(err){
@@ -682,6 +722,8 @@ function drawStops(){
  $('chips').innerHTML=STOPS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${stops.has(k)}">${ic(k)}${k}</button>`).join('');
  for(const b of $('both').children)b.setAttribute('aria-pressed',(b.dataset.v==='1')===both);
 }
+$('mute').onclick=()=>{muted=!muted;mem.set('muted',muted);drawMute();if(!muted)sound({san:'e4'})};
+drawMute();
 $('stops1').onclick=$('stops2').onclick=()=>{if(playing){halt();render()}drawStops();$('dStops').showModal()};
 $('chips').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;if(!stops.delete(k))stops.add(k);mem.set('stops',[...stops]);drawStops()};
 $('both').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;both=b.dataset.v==='1';mem.set('both',both);drawStops();if(phase==='review')render()};

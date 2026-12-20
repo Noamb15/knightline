@@ -7,7 +7,8 @@ A chess game reviewer that runs in your browser. Type your chess.com username, p
 ## What you get
 - **Your games:** type your chess.com username and pick a game. Bot games come in through a one-click bookmark.
 - **Guided review:** press play and the game runs, then stops at key moves such as blunders, misses and best moves. It explains what happened and can show the best move on the board. You choose where it stops.
-- **Report:** accuracy for both players, a label for every move from Brilliant to Blunder, and an evaluation graph.
+- **Report:** accuracy for both players, a label for every move from Brilliant to Blunder, the name of the opening, and an evaluation graph.
+- **Sounds:** for moves, captures, checks and checkmate, with a mute button.
 - **Single games:** paste a PGN, or open or drop a `.pgn` file.
 
 The analysis runs on your device. The site asks chess.com for the games of the username you type and sends nothing else.
@@ -20,9 +21,18 @@ The grading is tuned to behave like chess.com's Game Review. It was fitted to 33
 
 On games held out of the fitting, at depth 14, it gives the same label as chess.com 54% of the time (opening book moves excluded). Accuracy scores are off by about 6 points on average.
 
+Opening moves get the Book label from a list of 3,865 named opening lines. It finds 110 of the 121 moves chess.com marked as Book in those 33 games, and marks 12 that chess.com did not. A move that loses a lot is never called Book.
+
+At the default depth of 12 it is about 51% on the same games.
+
+### What chess.com has published
+- It grades a move by the win chance it loses: Excellent up to 2 points, Good up to 5, Inaccuracy up to 10, Mistake up to 20, Blunder above that ([source](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc)). The win chance depends on the player's rating, and that formula is not public.
+- Accuracy ([source](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined)) and Game Rating ([source](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review)) have no public formula.
+
+Knightline uses slightly wider limits because its engine is weaker. On the same 33 games the published limits matched fewer labels, with either engine's scores.
+
 Known gaps:
 - Brilliant is unreliable, because there were only 3 examples to learn from.
-- There is no Book label for opening moves.
 - The browser engine is Stockfish 10, which is much weaker than current versions.
 
 Knightline is not affiliated with chess.com.
@@ -49,7 +59,8 @@ node --test tests/page.test.mjs
 ## Layout
 | Path | What it is |
 |---|---|
-| `knightline/index.html` | The whole web app in one file |
+| `knightline/index.html` | The web app |
+| `knightline/openings.json` | The opening book, built by `scripts/build_openings.mjs` |
 | `scripts/review.py` | Command line review |
 | `scripts/compare.py` | Scores the rules against chess.com labels (needs a local data file that is not in this repo) |
 | `games/` | Sample PGNs |
@@ -59,4 +70,5 @@ Every push to `main` runs the tests and then updates the site.
 ## Credits
 - Chess engine: [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0), loaded from cdnjs
 - Move rules: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause), loaded from cdnjs
+- Openings: [lichess chess-openings](https://github.com/lichess-org/chess-openings) (CC0)
 - Chess pieces: [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), used under the BSD licence
