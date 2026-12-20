@@ -2,6 +2,9 @@
 HANDOFF.md
 data/
 
+# Downloaded by scripts/get_engine.mjs
+knightline/engine/
+
 __pycache__/
 *.pyc
 .venv/
