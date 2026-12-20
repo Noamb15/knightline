@@ -1,0 +1,14 @@
+[Event "Play vs Bot"]
+[Site "Chess.com"]
+[Date "2026.12.20"]
+[White "Janjay"]
+[Black "Noamb15"]
+[Result "0-1"]
+[WhiteElo "700"]
+[Opening "King's Fianchetto Opening"]
+[Link "https://www.chess.com/game/computer/3248069270"]
+
+1. g3 e5 2. Nc3 d5 3. Nf3 Nc6 4. d4 exd4 5. Bg5 f6 6. Bh4 dxc3 7. bxc3 g5
+8. Bg2 gxh4 9. gxh4 d4 10. Nxd4 Bc5 11. e4 Nxd4 12. cxd4 Bxd4 13. Qxd4 Qxd4
+14. Rd1 Qb4+ 15. Ke2 Bg4+ 16. Kd3 Bxd1 17. Rxd1 O-O-O+ 18. Ke2 Qb5+ 19. c4
+Qxc4+ 20. Kf3 Rxd1 21. Kg3 Rd3+ 22. f3 Nh6 23. Kh3 Rg8 24. Bf1 Rxf3# 0-1

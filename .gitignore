@@ -1,0 +1,8 @@
+# Local only: private notes and chess.com review data
+HANDOFF.md
+data/
+
+__pycache__/
+*.pyc
+.venv/
+.claude/

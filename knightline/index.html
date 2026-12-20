@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knightline game review</title>
+<meta name="claude:search" content="A chess game review tool: paste a PGN and a Stockfish engine running in the browser grades every move, with accuracy scores, move labels from brilliant to blunder, an evaluation bar and best-move arrows. It looks like a dark analysis board with a walnut and cream chessboard, a move list with coloured badges and a scorecard for both players. It also offers a bookmark button that turns a chess.com game page into a PGN. It can open .pgn files too. Similar to an online chess game analyzer or post-game review.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efe7,#15171c);--ink:light-dark(#1c1a17,#ecebe6);--mute:light-dark(#6b665d,#9a9890);--panel:light-dark(#ffffff,#1f2229);--line:light-dark(#e2dccf,#2d313a);--lt:#efdcbc;--dk:#a8774e;--acc:#e4572e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.05}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#1c1f26;color:#f3efe7}
+header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(28px,5vw,40px);font-weight:800}
+header h1 b{color:var(--acc)}
+header p{margin:0;color:#b9b6ad;flex:1 1 260px}
+</style>
+<header><div class="wrap"><h1>Knight<b>line</b></h1><p>Paste a game, and Stockfish grades every move right in your browser.</p></div></header>
+
+<style>
+#load{display:grid;gap:10px}
+#load{position:relative}#filebtn{cursor:pointer}#load .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+#load label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+textarea,input,select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{width:100%;min-height:96px;resize:vertical;font-size:14px;line-height:1.4}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+#prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:none}
+#prog i{display:block;height:100%;width:0;background:var(--acc)}
+#status{font-size:14px;color:var(--mute);margin:0}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+<section class="wrap">
+ <form id="load" class="card">
+  <label for="pgn">Game PGN</label>
+  <textarea id="pgn" spellcheck="false"></textarea>
+  <div class="row">
+   <label>Your username<input id="user" value="Noamb15" autocomplete="off"></label>
+   <label>Engine depth<select id="depth"><option value="10">10 (fast)</option><option value="12" selected>12</option><option value="14">14</option><option value="16">16 (slow)</option></select></label>
+   <button class="btn" id="go" type="submit">Analyze</button>
+   <label class="btn ghost" id="filebtn" for="pgnfile" style="display:inline-grid;place-items:center;color:var(--ink);font-size:16px">Open .pgn file</label><input id="pgnfile" type="file" style="position:absolute;width:1px;height:1px;opacity:0">
+   <button class="btn ghost" id="sample" type="button">Load sample</button>
+  </div>
+  <div id="prog"><i></i></div>
+  <p id="status">The sample is your win over Janjay. Press Analyze.</p>
+  <p class="note">You can also open a .pgn file or drop one on the box. Got a chess.com link instead? Use the link-to-PGN button below, or the game's Share → PGN tab.</p>
+ </form>
+</section>
+
+
+<style>
+#conv ol{margin:8px 0;padding-left:22px}#conv li{margin:4px 0}
+#bmcode{min-height:70px;font:12px/1.35 ui-monospace,monospace;word-break:break-all}
+#conv{position:relative}#conv .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+</style>
+<section class="wrap" style="padding-top:0">
+ <details id="conv" class="card">
+  <summary style="cursor:pointer;font-weight:700;min-height:28px">Link → PGN: a one-tap button for chess.com game pages</summary>
+  <p style="margin:8px 0 0">This page isn't allowed to open other websites, so the converter runs on the chess.com page itself as a browser bookmark. Set it up once:</p>
+  <ol>
+   <li>Tap <b>Copy bookmark code</b> below.</li>
+   <li>In Chrome, bookmark any page (⋮ → ☆), then edit that bookmark: name it <b>PGN</b> and paste the code as its URL.</li>
+   <li>Open any finished game on chess.com in Chrome. If the moves don't load, turn on ⋮ → Desktop site.</li>
+   <li>Tap the address bar, type <b>PGN</b> and tap the bookmark in the suggestions. A box with the PGN pops up: tap Copy, then paste it here.</li>
+  </ol>
+  <p class="note" style="margin:0">You don't type anything in this section. The button copies the bookmark code for step 2. Paste your game's PGN in the box at the top.</p>
+  <textarea id="bmcode" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">javascript:(()=&gt;{const a=document.querySelector(&#x27;a[href*=&quot;moveList=&quot;]&#x27;);if(!a){alert(&#x27;No moves found. Open the finished game page in Chrome (turn on Desktop site) and try again.&#x27;);return}const m=(new URL(a.href,location.href).searchParams.get(&#x27;moveList&#x27;)||&#x27;&#x27;).trim().split(/\s+/).filter(Boolean);const t=document.title.match(/^Chess: (.+?) vs (.+?) - /);let s=&#x27;&#x27;;m.forEach((x,i)=&gt;{s+=(i&amp;1?&#x27;&#x27;:(i/2+1)+&#x27;. &#x27;)+x+&#x27; &#x27;});const p=&#x27;[Site &quot;Chess.com&quot;]\n[White &quot;&#x27;+(t?t[1]:&#x27;?&#x27;)+&#x27;&quot;]\n[Black &quot;&#x27;+(t?t[2]:&#x27;?&#x27;)+&#x27;&quot;]\n[Link &quot;&#x27;+location.href.split(&#x27;?&#x27;)[0]+&#x27;&quot;]\n\n&#x27;+s.trim();const d=document.createElement(&#x27;div&#x27;);d.style.cssText=&#x27;position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:16px&#x27;;d.innerHTML=&#x27;&lt;div style=&quot;background:white;color:black;border-radius:12px;padding:16px;width:min(560px,92vw);font:16px sans-serif&quot;&gt;&lt;b&gt;PGN ready&lt;/b&gt;&lt;textarea style=&quot;width:min(528px,84vw);height:180px;margin:10px 0;font:13px monospace&quot;&gt;&lt;/textarea&gt;&lt;button style=&quot;padding:10px 18px;margin-right:8px&quot;&gt;Copy&lt;/button&gt;&lt;button style=&quot;padding:10px 18px&quot;&gt;Close&lt;/button&gt;&lt;/div&gt;&#x27;;const ta=d.querySelector(&#x27;textarea&#x27;);ta.value=p;const [c,x]=d.querySelectorAll(&#x27;button&#x27;);c.onclick=()=&gt;{ta.select();(navigator.clipboard?navigator.clipboard.writeText(p):Promise.reject()).then(()=&gt;c.textContent=&#x27;Copied!&#x27;,()=&gt;{document.execCommand(&#x27;copy&#x27;);c.textContent=&#x27;Copied!&#x27;})};x.onclick=()=&gt;d.remove();document.body.appendChild(d)})()</textarea>
+  <div class="row"><button class="btn" id="bmcopy" type="button">Copy bookmark code</button><span id="bmmsg" class="note"></span></div>
+ </details>
+</section>
+<style>
+#main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){#main{grid-template-columns:minmax(0,560px) minmax(0,1fr)}}
+.players{display:flex;justify-content:space-between;font-weight:700;padding:4px 2px}
+.players span:last-child{color:var(--mute);font-weight:500}
+.boardrow{display:flex;gap:8px}
+#bar{width:18px;border-radius:6px;background:#2b2b2b;position:relative;overflow:hidden;flex:none}
+#bar i{position:absolute;left:0;right:0;bottom:0;background:#f4f1ea;transition:height .3s}
+#bar b{position:absolute;left:0;right:0;font-size:10px;text-align:center;font-weight:800;color:#555}
+#boardbox{position:relative;flex:1;aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 6px 24px #0004}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
+.sq{position:relative;display:grid;place-items:center;font-size:clamp(24px,8.5vw,54px);line-height:1;user-select:none}
+.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.sq.hl::after{content:"";position:absolute;inset:0;background:#f5d84a66}
+.sq .c{position:absolute;font-size:10px;font-weight:700;opacity:.75}
+.sq .r{top:2px;left:3px}.sq .f{bottom:1px;right:3px}
+.pc{position:relative;z-index:1}
+.pc.w{color:#fff;text-shadow:0 0 1px #000,0 0 1px #000,0 1px 2px #0008}
+.pc.b{color:#191919;text-shadow:0 0 1px #fff8}
+#arrow{position:absolute;inset:0;pointer-events:none;z-index:2}
+#badge{position:absolute;z-index:3;width:24px;height:24px;border-radius:50%;display:none;place-items:center;font-size:12px;font-weight:800;color:#fff;box-shadow:0 1px 4px #0006;transform:translate(-40%,-40%)}
+.nav{display:flex;gap:8px;margin-top:10px}
+.nav button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:18px;font-weight:700}
+</style>
+<section class="wrap" id="main">
+ <div>
+  <div class="players"><span id="topName">Black</span><span id="topAcc"></span></div>
+  <div class="boardrow">
+   <div id="bar"><i style="height:50%"></i><b id="barTxt" style="bottom:2px">0.0</b></div>
+   <div id="boardbox"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8"></svg><div id="badge"></div></div>
+  </div>
+  <div class="players"><span id="botName">White</span><span id="botAcc"></span></div>
+  <div class="nav"><button id="first" aria-label="First move">⏮</button><button id="prev" aria-label="Previous move">◀</button><button id="next" aria-label="Next move">▶</button><button id="last" aria-label="Last move">⏭</button><button id="flip" aria-label="Flip board">⇅</button></div>
+ </div>
+
+<style>
+#side{display:grid;gap:16px;align-content:start}
+#info h2{font-size:22px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#info p{margin:6px 0 0}
+.lab{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;color:#fff;font-size:12px;font-weight:800}
+#score table{width:100%;border-collapse:collapse;font-size:15px}
+#score th,#score td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line)}
+#score th:first-child,#score td:first-child{text-align:left}
+#score .acc td{font-size:32px;font-weight:800}
+#moves{max-height:340px;overflow:auto;display:grid;grid-template-columns:3em 1fr 1fr;gap:2px;font-size:15px}
+#moves .n{color:var(--mute);padding:6px 0}
+#moves button{border:0;background:transparent;text-align:left;padding:6px 6px;border-radius:6px;display:flex;gap:6px;align-items:center}
+#moves button.on{background:var(--line);font-weight:700}
+#moves .lab{min-width:18px;height:18px;font-size:10px;padding:0 3px}
+#keys{display:grid;gap:6px}
+#keys button{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:44px}
+.empty{color:var(--mute);margin:0}
+</style>
+ <div id="side">
+  <div class="card" id="info"><h2>Starting position</h2><p class="empty">Analyze a game to see how each move is graded.</p></div>
+  <div class="card" id="score"><p class="empty">The scorecard appears after analysis.</p></div>
+  <div class="card"><h2 style="font-size:20px;margin-bottom:8px">Key moments</h2><div id="keys"><p class="empty">Your best moves and biggest errors will be listed here.</p></div></div>
+  <div class="card"><h2 style="font-size:20px;margin-bottom:8px">Moves</h2><div id="moves"></div></div>
+ </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+{
+const SAMPLE=`[Event "Play vs Bot"]
+[Site "Chess.com"]
+[White "Janjay"]
+[Black "Noamb15"]
+[Result "0-1"]
+[WhiteElo "700"]
+
+1. g3 e5 2. Nc3 d5 3. Nf3 Nc6 4. d4 exd4 5. Bg5 f6 6. Bh4 dxc3 7. bxc3 g5 8. Bg2 gxh4 9. gxh4 d4 10. Nxd4 Bc5 11. e4 Nxd4 12. cxd4 Bxd4 13. Qxd4 Qxd4 14. Rd1 Qb4+ 15. Ke2 Bg4+ 16. Kd3 Bxd1 17. Rxd1 O-O-O+ 18. Ke2 Qb5+ 19. c4 Qxc4+ 20. Kf3 Rxd1 21. Kg3 Rd3+ 22. f3 Nh6 23. Kh3 Rg8 24. Bf1 Rxf3# 0-1`;
+const LABELS={Brilliant:['!!','#12b5cb'],Great:['!','#4a7dff'],Best:['★','#2fae5b'],Forced:['→','#7d8794'],Excellent:['✓','#6cc070'],Good:['✓','#8f9c8f'],Inaccuracy:['?!','#e8b923'],Miss:['✗','#c561d6'],Mistake:['?','#ff7a2f'],Blunder:['??','#e5383b']};
+const ORDER=Object.keys(LABELS);
+const GLYPH={p:'\u265F\uFE0E',n:'\u265E\uFE0E',b:'\u265D\uFE0E',r:'\u265C\uFE0E',q:'\u265B\uFE0E',k:'\u265A\uFE0E'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const win=cp=>50+50*(2/(1+Math.exp(-0.00368208*cp))-1);
+
+let G={fens:[new Chess().fen()],moves:[],res:[],cls:[],head:{},me:'w'},ply=0,flip=false,busy=false;
+
+/* ---------- engine ---------- */
+let worker=null,pending=null,readyCb=null;
+function send(c){worker.postMessage(c)}
+function initEngine(){
+ if(worker)return Promise.resolve();
+ return new Promise((res,rej)=>{
+  const src='importScripts("https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js");';
+  try{worker=new Worker(URL.createObjectURL(new Blob([src],{type:'application/javascript'})))}catch(e){rej(e);return}
+  const t=setTimeout(()=>{worker=null;rej(new Error('Engine did not start'))},30000);
+  worker.onerror=e=>{clearTimeout(t);worker=null;rej(e)};
+  worker.onmessage=e=>onLine(String(e.data));
+  readyCb=()=>{clearTimeout(t);res()};
+  send('uci');send('setoption name MultiPV value 2');send('isready');
+ });
+}
+function onLine(l){
+ if(l.trim()==='readyok'&&readyCb){const r=readyCb;readyCb=null;r();return}
+ if(!pending)return;
+ if(l.startsWith('info')&&l.includes(' pv ')&&!/bound/.test(l)){
+  const mp=+((l.match(/ multipv (\d+)/)||[0,1])[1]);
+  const m=l.match(/ score (cp|mate) (-?\d+)/);if(!m)return;
+  const v=+m[2];
+  pending.lines[mp]={cp:m[1]==='cp'?v:(v>0?10000:-10000),mate:m[1]==='mate'?v:null,pv:l.split(' pv ')[1].trim().split(/\s+/)};
+ }else if(l.startsWith('bestmove')){const p=pending;pending=null;p.res(p.lines)}
+}
+const analyse=(fen,d)=>new Promise(res=>{pending={res,lines:{}};send('position fen '+fen);send('go depth '+d)});
+
+/* ---------- analysis ---------- */
+function parse(txt){
+ const g=new Chess();
+ if(!g.load_pgn(txt.trim(),{sloppy:true}))throw new Error('That PGN could not be read. Check that it has the moves.');
+ const head=g.header(),moves=g.history({verbose:true});
+ if(!moves.length)throw new Error('The PGN has no moves.');
+ const r=new Chess();const fens=[r.fen()];
+ for(const m of moves){r.move(m.san);fens.push(r.fen())}
+ return {head,moves,fens};
+}
+/* Thresholds fitted to 33 chess.com Game Reviews (1,962 moves) using this engine at depth 14. */
+const T={k:.0026,cap:800,excellent:3.5,good:8,inaccuracy:13,mistake:22,great:25,gift:20,slack:3,keep:45,lost:20,lostCp:350,acc:.068};
+const VAL={p:1,n:3,b:3,r:5,q:9,k:0};
+const curve=cp=>50+50*(2/(1+Math.exp(-T.k*Math.max(-T.cap,Math.min(T.cap,cp))))-1);
+/* Win chance for grading. Any mate beats any centipawn score, and a faster mate beats a slower one. */
+function grade(s){
+ if(s.mate==null)return curve(s.cp);
+ const top=curve(T.cap),x=top+(100-top)/Math.sqrt(Math.max(1,Math.abs(s.mate)));
+ return s.mate>0?x:100-x;
+}
+/* Turn the opponent's score after a move into the mover's score before it, so an on-time mate costs nothing. */
+const flipScore=r=>r.mate==null?{cp:-r.cp}:{mate:r.mate<=0?1-r.mate:-r.mate};
+function see(g,sq){let best=0;for(const m of g.moves({verbose:true}))if(m.to===sq&&m.captured){g.move(m);const v=VAL[m.captured]+(m.promotion?VAL[m.promotion]-1:0)-see(g,sq);g.undo();if(v>best)best=v}return best}
+/* Most material the side to move can win with one capture sequence. */
+function hanging(fen){const g=new Chess(fen),sq={};for(const m of g.moves({verbose:true}))if(m.captured)sq[m.to]=m.captured;let best={v:0,p:null};for(const q in sq){const v=see(g,q);if(v>best.v)best={v,p:sq[q]}}return best}
+function classify(){
+ const {fens,moves,res}=G;G.cls=[];let prevDrop=0;
+ moves.forEach((m,i)=>{
+  const b=res[i],n=res[i+1],best=b.pv?b.pv[0]:null,played=m.from+m.to+(m.promotion||'');
+  const isTop=played===best,mates=n.mate===0,after=flipScore(n);
+  const wb=grade(b),wa=isTop?wb:grade(after),drop=Math.max(0,wb-wa);
+  const mateIn=b.mate>0?b.mate:0,mateNow=after.mate>0?after.mate:0;
+  let c;
+  if(new Chess(fens[i]).moves().length===1)c='Forced';
+  else if(isTop||mates)c=prevDrop>=T.great?'Great':'Best';
+  else if(mateIn&&mateNow){
+   const late=mateNow-mateIn;
+   c=late<=1?'Excellent':late===2?(mateIn===1?'Miss':mateIn===2?'Good':'Excellent'):mateIn<=2?'Miss':'Good';
+  }else if(mateIn&&mateIn<=3)c='Miss';
+  else{
+   c=drop<=T.excellent?'Excellent':drop<=T.good?'Good':drop<=T.inaccuracy?'Inaccuracy':drop<=T.mistake?'Mistake':'Blunder';
+   /* Already losing: win chance barely moves, so look at what else was thrown away. */
+   if(drop<=T.inaccuracy&&wb<T.lost&&b.mate==null&&(after.mate==null?b.cp-after.cp>=T.lostCp:after.mate<0&&after.mate>=-3))c='Mistake';
+   /* Miss: you hand back what the opponent just gave you, or drop a win but are still fine. */
+   if(drop>T.inaccuracy&&prevDrop>=T.gift&&wa>=wb-prevDrop-T.slack)c='Miss';
+   else if((c==='Mistake'||c==='Blunder')&&wa>=T.keep)c='Miss';
+  }
+  if(['Best','Great','Excellent'].includes(c)&&drop<=T.excellent&&wa>=50){
+   const h=hanging(fens[i+1]);
+   if(h.v>=5&&h.p!=='p'&&h.v-(m.captured?VAL[m.captured]:0)>=2)c='Brilliant';
+  }
+  G.cls.push({c,acc:100*Math.exp(-T.acc*drop),drop,best,side:m.color});prevDrop=drop;
+ });
+}
+async function run(e){
+ e&&e.preventDefault();if(busy)return;
+ let p;try{p=parse($('pgn').value)}catch(err){$('status').textContent=err.message;return}
+ busy=true;$('go').disabled=true;$('prog').style.display='block';
+ const u=$('user').value.trim().toLowerCase();
+ G={...p,res:[],cls:[],me:(p.head.Black||'').toLowerCase()===u&&u?'b':'w'};
+ flip=G.me==='b';ply=0;render();
+ try{
+  $('status').textContent='Starting the engine…';
+  await initEngine();
+  const d=+$('depth').value,N=G.fens.length;
+  for(let i=0;i<N;i++){
+   const g=new Chess(G.fens[i]);
+   if(g.in_checkmate())G.res[i]={cp:-10000,mate:0};
+   else if(g.game_over())G.res[i]={cp:0};
+   else{const L=await analyse(G.fens[i],d);const a=L[1]||{cp:0,pv:null};G.res[i]={cp:a.cp,mate:a.mate,pv:a.pv,cp2:L[2]?L[2].cp:null}}
+   $('prog').firstElementChild.style.width=((i+1)/N*100)+'%';
+   $('status').textContent=`Analyzing position ${i+1} of ${N}…`;
+  }
+  classify();ply=G.moves.length;
+  $('status').textContent='Done. Tap any move, or use the arrows.';
+ }catch(err){
+  $('status').textContent='The engine could not start in this browser ('+(err.message||'blocked')+'). Try another browser, or ask Claude for the review.';
+  G.res=[];G.cls=[];
+ }
+ busy=false;$('go').disabled=false;$('prog').style.display='none';render();
+}
+
+/* ---------- drawing ---------- */
+const sqXY=s=>{const f=s.charCodeAt(0)-97,r=+s[1]-1;return flip?[7-f,r]:[f,7-r]};
+function evalText(k){
+ const r=G.res[k];if(!r)return null;
+ const turn=G.fens[k].split(' ')[1];const s=turn==='w'?1:-1;
+ if(r.mate!=null){if(r.mate===0)return{w:turn==='w'?0:100,t:'#'};return{w:(r.mate*s>0)?100:0,t:'M'+Math.abs(r.mate)}}
+ const c=r.cp*s||0;return{w:win(c),t:(c>=0?'+':'')+(Math.abs(c)<5?'0.0':(c/100).toFixed(1))};
+}
+function drawBoard(){
+ const g=new Chess(G.fens[ply]),bd=g.board(),last=ply?G.moves[ply-1]:null;let h='';
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+  const f=flip?7-x:x,r=flip?y:7-y,sq=String.fromCharCode(97+f)+(r+1),p=bd[7-r][f];
+  const hl=last&&(sq===last.from||sq===last.to)?' hl':'';
+  h+=`<div class="sq ${(f+r)%2?'l':'d'}${hl}">${x===0?`<span class="c r">${r+1}</span>`:''}${y===7?`<span class="c f">${String.fromCharCode(97+f)}</span>`:''}${p?`<span class="pc ${p.color}">${GLYPH[p.type]}</span>`:''}</div>`;
+ }
+ $('board').innerHTML=h;
+ const r=G.res[ply];let a='';
+ if(r&&r.pv&&r.pv[0]){const [x1,y1]=sqXY(r.pv[0].slice(0,2)),[x2,y2]=sqXY(r.pv[0].slice(2,4));
+  a=`<defs><marker id="hd" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto"><path d="M0,0L3,1.5L0,3z" fill="#2fae5bcc"/></marker></defs><line x1="${x1+.5}" y1="${y1+.5}" x2="${x2+.5}" y2="${y2+.5}" stroke="#2fae5bcc" stroke-width=".18" stroke-linecap="round" marker-end="url(#hd)"/>`}
+ $('arrow').innerHTML=a;
+ const bdg=$('badge'),c=ply&&G.cls[ply-1];
+ if(c){const [x,y]=sqXY(last.to);bdg.style.display='grid';bdg.style.left=((x+1)/8*100)+'%';bdg.style.top=(y/8*100)+'%';bdg.style.background=LABELS[c.c][1];bdg.textContent=LABELS[c.c][0]}else bdg.style.display='none';
+ const e=evalText(ply);const bar=$('bar');
+ const wf=e?e.w:50;bar.firstElementChild.style.height=(flip?100-wf:wf)+'%';
+ if(flip){bar.style.background='#f4f1ea';bar.firstElementChild.style.background='#2b2b2b'}else{bar.style.background='#2b2b2b';bar.firstElementChild.style.background='#f4f1ea'}
+ $('barTxt').textContent=e?e.t:'';
+}
+const lab=c=>`<span class="lab" style="background:${LABELS[c][1]}" title="${c}">${LABELS[c][0]}</span>`;
+const moveName=i=>`${Math.floor(i/2)+1}${i%2?'…':'.'} ${G.moves[i].san}`;
+function uciSan(fen,u){try{const m=new Chess(fen).move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});return m?m.san:u}catch(e){return u}}
+function pvSan(fen,pv){const g=new Chess(fen),out=[];for(const u of (pv||[]).slice(0,5)){const m=g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(!m)break;out.push(m.san)}return out.join(' ')}
+function drawInfo(){
+ const el=$('info');
+ if(!ply){el.innerHTML='<h2>Starting position</h2><p class="empty">'+(G.cls.length?'Step forward to see each move graded.':'Analyze a game to see how each move is graded.')+'</p>';return}
+ const i=ply-1,m=G.moves[i],c=G.cls[i];
+ if(!c){el.innerHTML=`<h2>${esc(moveName(i))}</h2><p class="empty">Not analyzed yet.</p>`;return}
+ const e=evalText(ply);let t=`<h2>${lab(c.c)} ${esc(moveName(i))} is ${c.c==='Best'?'the best move':c.c==='Forced'?'forced':c.c==='Excellent'||c.c==='Good'?c.c.toLowerCase():c.c==='Miss'?'a miss':'a'+(/^[AEIOU]/.test(c.c)?'n ':' ')+c.c.toLowerCase()}</h2>`;
+ t+=`<p>Eval after: <b>${e?e.t:'–'}</b> · Accuracy on this move: <b>${c.acc.toFixed(0)}</b></p>`;
+ if(c.best&&!['Best','Great','Brilliant','Forced'].includes(c.c)&&c.best!==G.moves[i].from+G.moves[i].to+(G.moves[i].promotion||''))t+=`<p>Better was <b>${esc(uciSan(G.fens[i],c.best))}</b>: ${esc(pvSan(G.fens[i],G.res[i].pv))}</p>`;
+ if(c.c==='Great')t+=`<p>The best reply to a big mistake by the other side.</p>`;
+ el.innerHTML=t;
+}
+function drawScore(){
+ const W=G.head.White||'White',B=G.head.Black||'Black';
+ $('topName').textContent=flip?W:B;$('botName').textContent=flip?B:W;
+ const el=$('score');
+ if(!G.cls.length){el.innerHTML='<p class="empty">The scorecard appears after analysis.</p>';$('topAcc').textContent=$('botAcc').textContent='';return}
+ const side=s=>G.cls.filter(c=>c.side===s),acc=s=>{const a=side(s);return a.length?100*Math.exp(-T.acc*a.reduce((x,c)=>x+c.drop,0)/a.length):0},cnt=(s,k)=>side(s).filter(c=>c.c===k).length;
+ const aw=acc('w').toFixed(1),ab=acc('b').toFixed(1);
+ $('topAcc').textContent=(flip?aw:ab)+'%';$('botAcc').textContent=(flip?ab:aw)+'%';
+ el.innerHTML=`<table><thead><tr><th></th><th>${esc(W)}</th><th>${esc(B)}</th></tr></thead><tbody><tr class="acc"><td style="font-size:15px;font-weight:500">Accuracy</td><td>${aw}</td><td>${ab}</td></tr>`+
+  ORDER.map(k=>`<tr><td>${lab(k)} ${k}</td><td>${cnt('w',k)}</td><td>${cnt('b',k)}</td></tr>`).join('')+`</tbody></table><p class="note" style="margin-top:8px">Labels come from Stockfish in your browser and can differ slightly from other sites.</p>`;
+}
+function drawMoves(){
+ let h='';
+ for(let i=0;i<G.moves.length;i+=2){
+  h+=`<span class="n">${i/2+1}.</span>`;
+  for(const j of [i,i+1]){if(j>=G.moves.length){h+='<span></span>';continue}
+   const c=G.cls[j];h+=`<button data-k="${j+1}" class="${ply===j+1?'on':''}">${c?lab(c.c):''}${esc(G.moves[j].san)}</button>`}
+ }
+ $('moves').innerHTML=h||'<p class="empty">No game loaded.</p>';
+ const box=$('moves'),on=box.querySelector('.on');
+ /* Scroll only the list: scrollIntoView would move the whole page too. */
+ if(on){const o=on.getBoundingClientRect(),l=box.getBoundingClientRect();if(o.top<l.top)box.scrollTop-=l.top-o.top;else if(o.bottom>l.bottom)box.scrollTop+=o.bottom-l.bottom}
+ const ks=G.cls.map((c,i)=>({c,i})).filter(o=>o.c.side===G.me&&['Brilliant','Great','Miss','Mistake','Blunder'].includes(o.c.c));
+ $('keys').innerHTML=ks.length?ks.map(o=>`<button data-k="${o.i+1}">${lab(o.c.c)}<span><b>${esc(moveName(o.i))}</b> · ${o.c.c}${['Brilliant','Great'].includes(o.c.c)?'':' (better: '+esc(uciSan(G.fens[o.i],o.c.best||''))+')'}</span></button>`).join(''):`<p class="empty">${G.cls.length?'No standout moves or errors for you in this game.':'Your best moves and biggest errors will be listed here.'}</p>`;
+}
+function render(){drawBoard();drawInfo();drawScore();drawMoves()}
+const go=k=>{ply=Math.max(0,Math.min(G.moves.length,k));render()};
+
+$('load').addEventListener('submit',run);
+$('sample').onclick=()=>{$('pgn').value=SAMPLE;$('user').value='Noamb15'};
+$('first').onclick=()=>go(0);$('prev').onclick=()=>go(ply-1);$('next').onclick=()=>go(ply+1);$('last').onclick=()=>go(G.moves.length);
+$('bmcopy').onclick=()=>{const t=$('bmcode');t.select();const ok=()=>$('bmmsg').textContent='Copied. Now paste it as the bookmark URL.';try{navigator.clipboard.writeText(t.value).then(ok,()=>{document.execCommand('copy');ok()})}catch(e){document.execCommand('copy');ok()}};
+const loadText=(txt,name)=>{const games=txt.replace(/^\uFEFF/,'').split(/\r?\n\s*\r?\n(?=\[)/).reduce((a,b)=>{if(/^\[Event /.test(b)||!a.length)a.push(b);else a[a.length-1]+='\n\n'+b;return a},[]);
+ $('pgn').value=games[0].trim();$('pgn').dispatchEvent(new Event('input',{bubbles:true}));
+ try{const q=parse($('pgn').value);const u=$('user').value.trim().toLowerCase();G={...q,res:[],cls:[],me:(q.head.Black||'').toLowerCase()===u&&u?'b':'w'};flip=G.me==='b';ply=0;render();$('status').textContent=`Loaded ${name}${games.length>1?` (first of ${games.length} games)`:''}. Press Analyze.`}catch(err){$('status').textContent=`${name} doesn't look like a PGN file.`}};
+$('pgnfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(f.size>2e6){$('status').textContent='That file is too large for one game.';return}f.text().then(t=>loadText(t,f.name));e.target.value=''});
+$('pgn').addEventListener('dragover',e=>e.preventDefault());
+$('pgn').addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(!f)return;e.preventDefault();f.text().then(t=>loadText(t,f.name))});
+$('flip').onclick=()=>{flip=!flip;render()};
+for(const id of ['moves','keys'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-k]');b&&go(+b.dataset.k)});
+addEventListener('keydown',e=>{if(/TEXTAREA|INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')go(ply-1);if(e.key==='ArrowRight')go(ply+1)});
+if(!$('pgn').value)$('pgn').value=SAMPLE;
+try{const p=parse($('pgn').value);G={...p,res:[],cls:[],me:'b'};flip=true}catch(e){}
+render();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
