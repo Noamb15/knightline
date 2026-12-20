@@ -36,6 +36,7 @@ main{--b:max(300px,min(100dvh - var(--top) - 128px,100vw - var(--side) - 94px));
 .who .acc{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;background:var(--raise);border-radius:8px;padding:3px 10px}
 .who .acc:empty{display:none}
 .row{display:flex;gap:10px}
+.play,button,.graph{user-select:none;-webkit-user-select:none}
 #bar{width:20px;height:var(--b);border-radius:5px;background:#3d3834;position:relative;overflow:hidden;flex:none}
 #bar i{position:absolute;inset:0;background:var(--ink);transform-origin:bottom;transition:transform .4s ease}
 #bar.flip i{transform-origin:top}
@@ -700,10 +701,12 @@ $('bmcopy').onclick=()=>{const b=$('bmcopy'),ok=()=>{b.textContent='Copied';setT
 $('cancel').onclick=$('newg').onclick=home;
 for(const d of document.querySelectorAll('dialog'))d.onclick=e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()};
 let drag=0;
-addEventListener('dragenter',e=>{e.preventDefault();drag++;document.body.classList.add('drag')});
-addEventListener('dragleave',()=>{if(--drag<=0){drag=0;document.body.classList.remove('drag')}});
-addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();drag=0;document.body.classList.remove('drag');const d=document.querySelector('dialog[open]');if(d)d.close();readFile(e.dataTransfer.files[0])});
+/* Dragging selected text or a link also fires these events, so react to files only. */
+const hasFile=e=>!!e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter',e=>{if(!hasFile(e))return;e.preventDefault();drag++;document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(hasFile(e)&&--drag<=0){drag=0;document.body.classList.remove('drag')}});
+addEventListener('dragover',e=>{if(hasFile(e))e.preventDefault()});
+addEventListener('drop',e=>{if(!hasFile(e))return;e.preventDefault();drag=0;document.body.classList.remove('drag');const d=document.querySelector('dialog[open]');if(d)d.close();readFile(e.dataTransfer.files[0])});
 
 $('flip').onclick=()=>{flip=!flip;render(true)};
 $('me').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;G.me=b.dataset.s;const n=G.head[G.me==='w'?'White':'Black'];if(n&&n!=='?'){name=n;mem.set('name',n)}flip=G.me==='b';render(true)};
