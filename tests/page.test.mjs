@@ -64,6 +64,7 @@ function bookLabel(fen, after) {
 test('opening move is Book and has a name', () => {
   const r = bookLabel(e4, 120);
   assert.equal(r.c, 'Book'); assert.equal(r.opening, "King's Pawn Game");
+  assert.equal(r.acc, 100);
 });
 test('a position outside the book is graded normally, with a little more room early on', () => {
   assert.equal(bookLabel(odd, 120).c, 'Good');

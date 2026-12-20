@@ -392,7 +392,9 @@ function classify(){
    const h=hanging(fens[i+1]);
    if(h.v>=5&&h.p!=='p'&&h.v-(m.captured?VAL[m.captured]:0)>=2)c='Brilliant';
   }
-  G.cls.push({c,opening:G.opening,acc:100*Math.exp(-T.acc*drop),drop,best,side:m.color});prevDrop=drop;
+  /* chess.com counts book moves as perfect in the accuracy score. */
+  const cost=c==='Book'?0:drop;
+  G.cls.push({c,opening:G.opening,acc:100*Math.exp(-T.acc*cost),drop:cost,best,side:m.color});prevDrop=drop;
  });
 }
 /* ---------- drawing ---------- */
