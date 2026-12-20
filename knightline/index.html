@@ -98,6 +98,8 @@ select{background:var(--raise);border:0;border-radius:10px;min-height:44px;paddi
 .score .ac b{display:inline-block;min-width:78px;font-size:24px;border-radius:10px;padding:5px 8px;background:var(--raise)}
 .score .ac td:nth-child(2){text-align:left;color:var(--mute)}
 .score .ac small{display:block;font-size:13px}
+.score .gr b{background:#f4efe4;color:#1f1d1b}
+.score tr:not(.ac) td{font-weight:700;white-space:nowrap}
 .zero{color:#857d72}
 
 .coach{background:var(--ink);color:#25211e;border-radius:12px;padding:16px;display:grid;gap:10px;border-top:6px solid var(--c,#b3aa9d)}
@@ -604,7 +606,7 @@ function drawMoves(){
 function drawReport(){
  $('me').innerHTML=['w','b'].map(s=>`<button type="button" data-s="${s}" aria-pressed="${G.me===s}">${esc(player(s))}</button>`).join('');
  const cnt=(s,k)=>sideCls(s).filter(c=>c.c===k).length,cell=n=>`<td class="${n?'':'zero'}">${n}</td>`;
- $('score').innerHTML=`<table class="score"><thead><tr><th>${esc(player('w'))}</th><th></th><th>${esc(player('b'))}</th></tr></thead><tbody><tr class="ac"><td><b>${accuracyOf('w').toFixed(1)}</b></td><td>Accuracy</td><td><b>${accuracyOf('b').toFixed(1)}</b></td></tr><tr class="ac" title="Estimated from this game only: accuracy, the player's rating and the result"><td><b>${ratingOf('w')}</b></td><td>Game rating<small>estimate</small></td><td><b>${ratingOf('b')}</b></td></tr>${ORDER.map(k=>`<tr>${cell(cnt('w',k))}<td>${ic(k)}<span>${k}</span></td>${cell(cnt('b',k))}</tr>`).join('')}</tbody></table>`;
+ $('score').innerHTML=`<table class="score"><thead><tr><th>${esc(player('w'))}</th><th></th><th>${esc(player('b'))}</th></tr></thead><tbody><tr class="ac"><td><b>${accuracyOf('w').toFixed(1)}</b></td><td>Accuracy</td><td><b>${accuracyOf('b').toFixed(1)}</b></td></tr><tr class="ac gr" title="Estimated from this game only: accuracy, the player's rating and the result"><td><b>${ratingOf('w')}</b></td><td>Game rating<small>estimate</small></td><td><b>${ratingOf('b')}</b></td></tr>${ORDER.map(k=>`<tr>${cell(cnt('w',k))}<td>${ic(k)}<span>${k}</span></td>${cell(cnt('b',k))}</tr>`).join('')}</tbody></table>`;
  $('opening').textContent=G.opening?'Opening: '+G.opening:book?'':'The opening book did not load, so opening moves are graded like any other move.';
  $('lite').hidden=!usedLite;
  drawGraph('g1');
