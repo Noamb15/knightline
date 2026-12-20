@@ -22,10 +22,17 @@ function label(before, after, n = 30) {
 test('whole page script compiles', () => { new Function(script) });
 test('best move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }), 'Best'));
 test('game rating', () => {
-  assert.equal(page.gameRating(90, 1600, 1), 1650);
-  assert.equal(page.gameRating(30, 266, 0), 100);
-  assert.ok(page.gameRating(80, 400, 1) > page.gameRating(80, 400, 0));
-  assert.ok(page.gameRating(80, 0, 1) >= 100);
+  assert.equal(page.gameRating(90, 1600, 1500, 1), 2000);
+  assert.equal(page.gameRating(30, 266, 266, 0), 100);
+  assert.ok(page.gameRating(80, 400, 400, 1) > page.gameRating(80, 400, 400, 0));
+  assert.ok(page.gameRating(90, 2300, 2300, 1) > page.gameRating(90, 2300, 700, 1));
+});
+test('the only good move is Great, unless it is a capture', () => {
+  const r = { cp: 20, pv: ['e2e4'], cp2: -300 };
+  assert.equal(label(r, { cp: -20 }), 'Great');
+  assert.equal(label({ ...r, cp2: 0 }, { cp: -20 }), 'Best');
+  mv.captured = 'p';
+  try { assert.equal(label(r, { cp: -20 }), 'Best') } finally { delete mv.captured }
 });
 test('only legal move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }, 1), 'Forced'));
 test('blunder', () => assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Blunder'));
@@ -70,7 +77,7 @@ function bookLabel(fen, after) {
 test('opening move is Book and has a name', () => {
   const r = bookLabel(e4, 70);
   assert.equal(r.c, 'Book'); assert.equal(r.opening, "King's Pawn Game");
-  assert.equal(r.acc, 100);
+  assert.equal(r.loss, 0);
 });
 test('a position outside the book is graded normally', () => {
   assert.equal(bookLabel(odd, 30).c, 'Good');

@@ -17,11 +17,11 @@ The analysis runs on your device. The site asks chess.com for the games of the u
 chess.com's public game list leaves out games against bots. The **Sync bot games** bookmark reads them from chess.com while you are logged in, then opens Knightline with them. They are saved only in your browser. It uses the same request as chess.com's own Game History page, which is not a documented API, so a change there could break it.
 
 ## How moves are graded
-The grading is tuned to behave like chess.com's Game Review. It was fitted to 33 reviewed games (1,962 moves).
+The grading is tuned to behave like chess.com's Game Review. All numbers below are at the default depth of 14.
 
-On games held out of the fitting, at the default depth of 14, it gives the same label as chess.com 64% of the time (opening book moves excluded). Accuracy scores are off by 4.6 points on average over all 33 games.
-
-The report also estimates each player's rating from that one game, using their accuracy, their rating and the result. On held-out games it is 141 points from chess.com's Game Rating on average, and within 100 points 64% of the time. The fit only covers players rated 125 to 1,600, so expect less outside that range.
+- **Labels** are fitted to 33 reviewed games (1,962 moves). Knightline gives the same label as chess.com about 64% of the time (opening book moves excluded). On 54 more reviews of stronger players, about 81% of moves land in the same category totals.
+- **Accuracy** is fitted to 189 reviewed games of players rated 125 to 3,460. On games held out of the fitting it is 2.6 points from chess.com on average.
+- **Game rating** is an estimate from that one game, using accuracy, both players' ratings and the result. It is fitted to 174 Game Ratings from chess.com. On held-out games it is 153 points off on average, and within 200 points 77% of the time. It needs a rating in the PGN.
 
 Opening moves get the Book label from a list of 3,865 named opening lines. It finds 110 of the 121 moves chess.com marked as Book in those 33 games, and marks 12 that chess.com did not. A move that loses a lot is never called Book.
 
@@ -32,6 +32,7 @@ Opening moves get the Book label from a list of 3,865 named opening lines. It fi
 Knightline's own limits, fitted to chess.com's labels, came out close: 2.5, 6, 11 and 20. They match slightly more labels than the published ones on the same 33 games.
 
 Known gaps:
+- The opening book is smaller than chess.com's. In strong players' games it marks about a third fewer Book moves.
 - Brilliant is unreliable, because there were only 3 examples to learn from.
 - The first review downloads the 94 MB engine. After that it comes from the browser's cache.
 
