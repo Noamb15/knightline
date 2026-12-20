@@ -21,6 +21,8 @@ The grading is tuned to behave like chess.com's Game Review. It was fitted to 33
 
 On games held out of the fitting, at the default depth of 14, it gives the same label as chess.com 64% of the time (opening book moves excluded). Accuracy scores are off by 4.6 points on average over all 33 games.
 
+The report also estimates each player's rating from that one game, using their accuracy, their rating and the result. On held-out games it is 141 points from chess.com's Game Rating on average, and within 100 points 64% of the time. The fit only covers players rated 125 to 1,600, so expect less outside that range.
+
 Opening moves get the Book label from a list of 3,865 named opening lines. It finds 110 of the 121 moves chess.com marked as Book in those 33 games, and marks 12 that chess.com did not. A move that loses a lot is never called Book.
 
 ### What chess.com has published

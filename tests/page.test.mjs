@@ -9,7 +9,7 @@ const logic = script.slice(0, script.indexOf('/* ---------- drawing'));
 
 let legal = 30;
 class Chess { fen() { return 'start' } moves() { return Array(legal).fill({}) } }
-const page = new Function('Chess', 'document', logic + ';return{classify,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
+const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
 
 const mv = { from: 'e2', to: 'e4', color: 'w' };
 function label(before, after, n = 30) {
@@ -21,6 +21,12 @@ function label(before, after, n = 30) {
 
 test('whole page script compiles', () => { new Function(script) });
 test('best move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }), 'Best'));
+test('game rating', () => {
+  assert.equal(page.gameRating(90, 1600, 1), 1650);
+  assert.equal(page.gameRating(30, 266, 0), 100);
+  assert.ok(page.gameRating(80, 400, 1) > page.gameRating(80, 400, 0));
+  assert.ok(page.gameRating(80, 0, 1) >= 100);
+});
 test('only legal move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }, 1), 'Forced'));
 test('blunder', () => assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Blunder'));
 test('missed mate in 1', () => assert.equal(label({ cp: 10000, mate: 1, pv: ['d2d4'] }, { cp: -900 }), 'Miss'));
