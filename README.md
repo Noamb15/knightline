@@ -1,16 +1,19 @@
 # Knightline
 
-A chess game reviewer that runs in your browser. Paste a PGN or open a `.pgn` file, and Stockfish grades every move.
+A chess game reviewer that runs in your browser. Type your chess.com username, pick a game, and Stockfish grades every move.
 
 **Use it: https://noamb15.github.io/knightline/**
 
 ## What you get
-- An accuracy score for each player
-- A label for every move, from Brilliant to Blunder
-- An eval bar, a best-move arrow and a list of key moments
-- A bookmark button that turns a chess.com game page into a PGN
+- **Your games:** type your chess.com username and pick a game. Bot games come in through a one-click bookmark.
+- **Guided review:** press play and the game runs, then stops at key moves such as blunders, misses and best moves. It explains what happened and can show the best move on the board. You choose where it stops.
+- **Report:** accuracy for both players, a label for every move from Brilliant to Blunder, and an evaluation graph.
+- **Single games:** paste a PGN, or open or drop a `.pgn` file.
 
-The analysis runs on your device. Your games are not uploaded anywhere.
+The analysis runs on your device. The site asks chess.com for the games of the username you type and sends nothing else.
+
+## Bot games
+chess.com's public game list leaves out games against bots. The **Sync bot games** bookmark reads them from chess.com while you are logged in, then opens Knightline with them. They are saved only in your browser. It uses the same request as chess.com's own Game History page, which is not a documented API, so a change there could break it.
 
 ## How moves are graded
 The grading is tuned to behave like chess.com's Game Review. It was fitted to 33 reviewed games (1,962 moves).
@@ -52,3 +55,8 @@ node --test tests/page.test.mjs
 | `games/` | Sample PGNs |
 
 Every push to `main` runs the tests and then updates the site.
+
+## Credits
+- Chess engine: [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0), loaded from cdnjs
+- Move rules: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause), loaded from cdnjs
+- Chess pieces: [Colin M.L. Burnett](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), used under the BSD licence

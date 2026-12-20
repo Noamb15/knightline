@@ -25,3 +25,28 @@ test('only legal move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp:
 test('blunder', () => assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Blunder'));
 test('missed mate in 1', () => assert.equal(label({ cp: 10000, mate: 1, pv: ['d2d4'] }, { cp: -900 }), 'Miss'));
 test('mate one move late', () => assert.equal(label({ cp: 10000, mate: 2, pv: ['d2d4'] }, { cp: -10000, mate: -2 }), 'Excellent'));
+
+test('bookmark code compiles', () => {
+  const code = html.match(/<textarea id="bmcode"[^>]*>([\s\S]*?)<\/textarea>/)[1]
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+  new Function(code);
+});
+test('every button id the script uses exists', () => {
+  for (const [, id] of script.matchAll(/\$\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+/* chess.com's two-characters-per-move format, with a board that only knows the pieces each case needs. */
+const decodeSrc = script.match(/const TCN=.*;/)[0] + script.slice(script.indexOf('function decode'), script.indexOf('function ago'));
+function decoded(tcn, pieces = {}) {
+  const out = [];
+  class Board { fen() { return '' } get(s) { return pieces[s] || null } history() { return out } move(m) { out.push(m.from + m.to + (m.promotion || '')); return m } }
+  return new Function('Chess', decodeSrc + ';return decode')(Board)(tcn).moves.join(' ');
+}
+const K = { type: 'k', color: 'w' }, R = { type: 'r', color: 'w' };
+test('normal moves', () => assert.equal(decoded('mC0K'), 'e2e4 e7e5'));
+test('castling written as king takes rook', () => {
+  assert.equal(decoded('eh', { e1: K, h1: R }), 'e1g1');
+  assert.equal(decoded('ea', { e1: K, a1: R }), 'e1c1');
+});
+test('castling written as a king move', () => assert.equal(decoded('eg', { e1: K, h1: R }), 'e1g1'));
+test('promotion', () => assert.equal(decoded('W~'), 'a7a8q'));
