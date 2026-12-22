@@ -3,7 +3,11 @@
 // Usage: put a.tsv to e.tsv from https://github.com/lichess-org/chess-openings and
 // chess.js 0.10.3 (https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.js) in one folder, then run
 //   node scripts/build_openings.mjs <folder>
-import { readFileSync, writeFileSync } from 'node:fs';
+//
+// Optional: popular.json in the same folder, { position key: times seen }. Those positions count as book too, without a
+// name. The shipped file adds the positions seen at least 5 times in 10,075 public chess.com games (first 24 half-moves),
+// because chess.com's own book is bigger than the lichess list.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = process.argv[2];
@@ -29,5 +33,7 @@ for (const f of 'abcde') {
     });
   }
 }
+const listed = pos.size, popular = join(dir, 'popular.json');
+if (existsSync(popular)) for (const key of Object.keys(JSON.parse(readFileSync(popular, 'utf8')))) if (!pos.has(key)) pos.set(key, -1);
 writeFileSync(new URL('../knightline/openings.json', import.meta.url), JSON.stringify({ names, pos: [...pos].map(([k, n]) => n < 0 ? k : k + ':' + n).join(' ') }));
-console.log(`${names.length} names, ${pos.size} positions`);
+console.log(`${names.length} names, ${listed} positions from the list, ${pos.size - listed} popular ones added`);

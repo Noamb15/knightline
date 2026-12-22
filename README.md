@@ -17,23 +17,32 @@ The analysis runs on your device. The site asks chess.com for the games of the u
 chess.com's public game list leaves out games against bots. The **Sync bot games** bookmark reads them from chess.com while you are logged in, then opens Knightline with them. They are saved only in your browser. It uses the same request as chess.com's own Game History page, which is not a documented API, so a change there could break it.
 
 ## How moves are graded
-The grading is tuned to behave like chess.com's Game Review. All numbers below are at the default depth of 14.
+The grading is tuned to give the same answers as chess.com's Game Review. It was worked out from 240 of its reviews (17,320 moves, players rated 100 to 3,465). All numbers below are at the default depth of 14.
 
-- **Labels** are fitted to 33 reviewed games (1,962 moves). Knightline gives the same label as chess.com about 64% of the time (opening book moves excluded). On 54 more reviews of stronger players, about 81% of moves land in the same category totals.
-- **Accuracy** is fitted to 189 reviewed games of players rated 125 to 3,460. On games held out of the fitting it is 2.6 points from chess.com on average.
-- **Game rating** is an estimate from that one game, using accuracy, both players' ratings and the result. It is fitted to 174 Game Ratings from chess.com. On held-out games it is 153 points off on average, and within 200 points 77% of the time. It needs a rating in the PGN.
+| | Same as chess.com |
+|---|---|
+| Label of a move | 67.8% exactly the same, 92.9% the same or one step away |
+| Accuracy | 2.1 points off on average |
+| Game rating | 139 points off on average, within 200 points 80% of the time |
 
-Opening moves get the Book label from a list of 3,865 named opening lines. It finds 110 of the 121 moves chess.com marked as Book in those 33 games, and marks 12 that chess.com did not. A move that loses a lot is never called Book.
+The label number comes from the same games the limits were tuned on. When half of the games were kept out of the tuning, the result on that half was about 67%. The accuracy and rating numbers are from games kept out of the fitting.
 
-### What chess.com has published
-- It grades a move by the win chance it loses: Excellent up to 2 points, Good up to 5, Inaccuracy up to 10, Mistake up to 20, Blunder above that ([source](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc)). The win chance depends on the player's rating, and that formula is not public.
-- Accuracy ([source](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined)) and Game Rating ([source](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review)) have no public formula.
+It cannot reach 100%. chess.com scores moves with its own private engine, Torch, and Knightline uses Stockfish. The two often disagree about which of two good moves is best, and most of the differences are Best against Excellent.
 
-Knightline's own limits, fitted to chess.com's labels, came out close: 2.5, 6, 11 and 20. They match slightly more labels than the published ones on the same 33 games.
+### The rules
+- **Win chance:** a move is graded by the win chance it loses. The same lead is worth more to stronger players, so the curve depends on the average rating of both. Without a rating in the PGN, Knightline uses 1000.
+- **Excellent, Good, Inaccuracy, Mistake:** up to 2, 5.5, 12 and more than 12 points lost. chess.com publishes 2, 5, 10 and 20 for its own engine ([source](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc)).
+- **Blunder:** more than 23 points lost, and material is lost as well.
+- **Miss:** the opponent just made a mistake and you let it go, without losing material yourself.
+- **Mistake in a lost game:** the win chance hardly moves there, so losing more material counts instead.
+- **Great:** the only good move. In beginners' games (average rating below 800) it is given more easily, for example for the best reply to a huge error.
+- **Brilliant:** the piece you moved can be taken for a real gain, the position still holds, and the game was not already won.
+- **Book:** 3,177 named openings from lichess, plus positions seen at least 5 times in 10,075 public chess.com games. A big mistake is never called Book.
+- **Accuracy and Game Rating** have no public formula ([accuracy](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined), [rating](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review)), so both are fitted. The rating needs a rating in the PGN.
 
 Known gaps:
-- The opening book is smaller than chess.com's. In strong players' games it marks about a third fewer Book moves.
-- Brilliant is cautious. Against 87 chess.com reviews it finds 9 of 25 and marks 3 that chess.com did not.
+- Brilliant finds 29 of chess.com's 62 and marks 18 that chess.com did not.
+- There is no rule for chess.com's rare "Tricky" label (3 moves in all the reviews).
 - The first review downloads the 94 MB engine. After that it comes from the browser's cache.
 
 Knightline is not affiliated with chess.com.

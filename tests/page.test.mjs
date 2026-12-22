@@ -9,12 +9,13 @@ const logic = script.slice(0, script.indexOf('/* ---------- drawing'));
 
 let legal = 30;
 class Chess { fen() { return 'start' } moves() { return Array(legal).fill({}) } }
-const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,sacrifice(h){hanging=()=>h},setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
+const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,sacrifice(h){hanging=()=>h;see=()=>h.v},swing(f){material=f},torch,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
 
 const mv = { from: 'e2', to: 'e4', color: 'w' };
-function label(before, after, n = 30) {
+page.swing(() => 0);
+function label(before, after, n = 30, elo = 1000) {
   legal = n;
-  page.set({ fens: ['a', 'b'], moves: [mv], res: [before, after], cls: [] });
+  page.set({ fens: ['a', 'b'], moves: [mv], res: [before, after], cls: [], head: { WhiteElo: String(elo), BlackElo: String(elo) } });
   page.classify();
   return page.get()[0].c;
 }
@@ -22,7 +23,7 @@ function label(before, after, n = 30) {
 test('whole page script compiles', () => { new Function(script) });
 test('best move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }), 'Best'));
 test('game rating', () => {
-  assert.equal(page.gameRating(90, 1600, 1500, 1), 2000);
+  assert.equal(page.gameRating(90, 1600, 1500, 1), 1900);
   assert.equal(page.gameRating(30, 266, 266, 0), 100);
   assert.ok(page.gameRating(80, 400, 400, 1) > page.gameRating(80, 400, 400, 0));
   assert.ok(page.gameRating(90, 2300, 2300, 1) > page.gameRating(90, 2300, 700, 1));
@@ -34,7 +35,7 @@ test('the only good move is Great, unless it is a capture', () => {
   mv.captured = 'p';
   try { assert.equal(label(r, { cp: -20 }), 'Best') } finally { delete mv.captured }
 });
-test('a sacrifice is Brilliant only when it was needed to win', () => {
+test('a sacrifice is Brilliant only when the game was not won already', () => {
   page.sacrifice({ v: 5, p: 'r' });
   try {
     assert.equal(label({ cp: 300, pv: ['e2e4'], cp2: 100 }, { cp: -300 }), 'Brilliant');
@@ -42,9 +43,72 @@ test('a sacrifice is Brilliant only when it was needed to win', () => {
   } finally { page.sacrifice({ v: 0, p: null }) }
 });
 test('only legal move', () => assert.equal(label({ cp: 20, pv: ['e2e4'] }, { cp: -20 }, 1), 'Forced'));
-test('blunder', () => assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Blunder'));
+test('a huge loss is a Blunder only if material goes, otherwise a Mistake', () => {
+  page.swing(() => -3);
+  try { assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Blunder') } finally { page.swing(() => 0) }
+  assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: 900 }), 'Mistake');
+});
+test('the same loss is worse for stronger players', () => {
+  const at = elo => label({ cp: 0, pv: ['d2d4'] }, { cp: 100 }, 30, elo);
+  assert.deepEqual([at(400), at(1000), at(2500)], ['Inaccuracy', 'Inaccuracy', 'Mistake']);
+  const small = elo => label({ cp: 0, pv: ['d2d4'] }, { cp: 45 }, 30, elo);
+  assert.deepEqual([small(400), small(2500)], ['Good', 'Inaccuracy']);
+});
+test('losing more material in a lost game is a Mistake', () => {
+  page.swing((fen, line) => line[0] === 'e2e4' ? -5 : 0);
+  try { assert.equal(label({ cp: -900, pv: ['d2d4'] }, { cp: 1100 }, 30, 1500), 'Mistake') } finally { page.swing(() => 0) }
+  assert.equal(label({ cp: -900, pv: ['d2d4'] }, { cp: 1100 }, 30, 1500), 'Excellent');
+});
+test('a Miss lets the opponent off after their error, without losing material', () => {
+  const reply = { from: 'd7', to: 'd5', color: 'b' };
+  const second = drop => {
+    page.set({ fens: ['a', 'b', 'c'], moves: [reply, mv], res: [{ cp: 0, pv: ['e7e5'] }, { cp: drop, pv: ['d2d4'] }, { cp: 0, pv: ['a7a6'] }], cls: [], head: {} });
+    legal = 30; page.classify(); return page.get()[1].c;
+  };
+  assert.equal(second(400), 'Miss');
+  page.swing(() => -3);
+  try { assert.equal(second(400), 'Blunder') } finally { page.swing(() => 0) }
+});
+test('beginners get Great more easily, as on chess.com', () => {
+  const error = { from: 'd7', to: 'd5', color: 'b' };
+  const reply = (elo, captured, cp2) => {
+    page.swing(() => 3);
+    page.set({ fens: ['a', 'b', 'c'], moves: [error, { ...mv, captured }], res: [{ cp: 0, pv: ['e7e5'] }, { cp: 600, pv: ['e2e4'], cp2 }, { cp: -600, pv: ['a7a6'] }], cls: [], head: { WhiteElo: String(elo), BlackElo: String(elo) } });
+    legal = 30; page.classify(); page.swing(() => 0); return page.get()[1].c;
+  };
+  assert.equal(reply(400, 'n', 0), 'Great');
+  assert.equal(reply(2000, 'n', 0), 'Best');
+  assert.equal(reply(400, undefined, 590), 'Great');
+  assert.equal(reply(2000, undefined, 590), 'Best');
+});
+test('a move as good as the engine choice is Best', () => {
+  assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: -25 }), 'Best');
+  assert.equal(label({ cp: 20, pv: ['d2d4'] }, { cp: -15 }), 'Excellent');
+});
+test('walking into mate', () => {
+  const into = (cp, mate) => label({ cp, pv: ['d2d4'] }, { cp: 10000, mate });
+  assert.equal(into(0, 2), 'Blunder');
+  assert.equal(into(-1500, 2), 'Mistake');
+  assert.equal(into(-1500, 6), 'Good');
+});
+test('Stockfish scores map to chess.com scores in order', () => {
+  let last = -1; for (let cp = 0; cp <= 3000; cp += 10) { const t = page.torch(cp); assert.ok(t >= last && page.torch(-cp) === -t || cp === 0); last = t }
+  assert.equal(page.torch(175), 191);
+});
+test('material along a line counts captures and promotions for the side to move', () => {
+  const script_ = { a1a8: { captured: 'r' }, b7b8: { captured: 'q' }, c7c8q: { promotion: 'q' } };
+  class Board { constructor() { this.t = 'w' } turn() { return this.t } fen() { return '' } move(m) { const r = script_[m.from + m.to + (m.promotion === 'q' && m.from === 'c7' ? 'q' : '')]; if (!r) return null; this.t = this.t === 'w' ? 'b' : 'w'; return r } }
+  const material = new Function('Chess', 'document', logic + ';return material')(Board, {});
+  assert.equal(material('x', ['a1a8']), 5);
+  assert.equal(material('x', ['a1a8', 'b7b8']), -4);
+  assert.equal(material('x', ['a1a8', 'b7b8', 'c7c8q']), 4);
+  assert.equal(material('x', ['a1a8', 'h1h2', 'c7c8q']), 5);
+});
 test('missed mate in 1', () => assert.equal(label({ cp: 10000, mate: 1, pv: ['d2d4'] }, { cp: -900 }), 'Miss'));
-test('mate one move late', () => assert.equal(label({ cp: 10000, mate: 2, pv: ['d2d4'] }, { cp: -10000, mate: -2 }), 'Excellent'));
+test('mate one move late', () => {
+  assert.equal(label({ cp: 10000, mate: 2, pv: ['d2d4'] }, { cp: -10000, mate: -2 }), 'Good');
+  assert.equal(label({ cp: 10000, mate: 4, pv: ['d2d4'] }, { cp: -10000, mate: -4 }), 'Excellent');
+});
 
 test('bookmark code compiles', () => {
   const code = html.match(/<textarea id="bmcode"[^>]*>([\s\S]*?)<\/textarea>/)[1]
@@ -87,7 +151,7 @@ test('opening move is Book and has a name', () => {
   assert.equal(r.loss, 0);
 });
 test('a position outside the book is graded normally', () => {
-  assert.equal(bookLabel(odd, 30).c, 'Good');
+  assert.equal(bookLabel(odd, 20).c, 'Good');
   assert.equal(bookLabel(odd, 70).c, 'Inaccuracy');
 });
-test('a real blunder is never hidden by the book', () => assert.equal(bookLabel(e4, 900).c, 'Blunder'));
+test('a real blunder is never hidden by the book', () => assert.equal(bookLabel(e4, 900).c, 'Mistake'));
