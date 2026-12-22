@@ -150,6 +150,8 @@ select{background:var(--raise);border:0;border-radius:10px;min-height:44px;paddi
 .botbox{background:var(--ink);color:#25211e;border-radius:12px;padding:14px;display:grid;gap:10px}
 .botbox .btn{background:#25211e;color:var(--ink)}
 .botbox .btn:hover{background:#000}
+.srcbox{background:var(--raise);border-radius:12px;padding:14px;display:grid;gap:10px;font-size:14px}
+.srcbox .btn{background:#ffffff1c}.srcbox .btn:hover{background:#ffffff2e}
 #synced:empty,#gmsg:empty,#msg:empty{display:none}
 a.btn{text-decoration:none}
 #bm{cursor:grab}
@@ -217,6 +219,7 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
    <button class="btn left" id="paste" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4H6v17h12V4h-3"/><path d="M9 2.5h6v4H9z"/></svg><span>Click to paste PGN<small>Takes the game you copied</small></span></button>
    <button class="btn left" id="file" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 19V5h6l2 3h10v11z"/></svg><span>Open a .pgn file<small>Or drop one anywhere on the page</small></span></button>
    <button class="btn left" id="sample" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span>Try the sample game<small>Noamb15 beats the Janjay bot</small></span></button>
+   <button class="btn left" id="imp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v11M7.5 10l4.5 4.5 4.500-4.500M4 20h16"/></svg><span>Import a chess.com review<small>Same labels and scores as chess.com</small></span></button>
    <p class="small err" id="msg" role="alert"></p>
    <input id="pgnfile" type="file" accept=".pgn,.txt" hidden>
   </div>
@@ -246,6 +249,8 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
    <p id="opening"></p>
    <p class="small mute" id="lite" hidden>The full engine could not load here, so this review used the smaller Stockfish 19. Reload the page to try again.</p>
    <div id="score"></div>
+   <div class="srcbox" id="own" hidden><p><b>This is chess.com's own review.</b> The labels, scores, accuracy and game rating are theirs.</p><button class="btn sm" id="useown" type="button">Review it with Stockfish instead</button></div>
+   <div class="srcbox" id="get" hidden><p>Want exactly what chess.com says? Bring in its own review of this game.</p><button class="btn sm" id="getrev" type="button">Get chess.com's review</button></div>
   </div>
   <div class="foot" id="fReport" hidden>
    <button class="btn main" id="start" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Start review</button>
@@ -283,6 +288,41 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
  <textarea id="bmcode" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">(async()=&gt;{try{ if(!/(^|\.)chess\.com$/.test(location.hostname)){location.href=&#x27;https://www.chess.com/games/archive&#x27;;return} const u=window.context&amp;&amp;context.user&amp;&amp;context.user.username; if(!u){alert(&#x27;Log in to chess.com first, then click the bookmark again.&#x27;);return} const rows=[]; for(let p=1;p&lt;=20;p++){ const r=await fetch(&#x27;https://www.chess.com/service/player-game-archive-v2/chesscom.game_gateway.v2.GameGatewayService/HydrateGamesByCriteria&#x27;,{method:&#x27;POST&#x27;,headers:{&#x27;content-type&#x27;:&#x27;application/json&#x27;,&#x27;connect-protocol-version&#x27;:&#x27;1&#x27;},body:JSON.stringify({criteria:{username:u,isVsComputer:true,page:p,pageSize:50},fieldMask:&#x27;game&#x27;})}); if(!r.ok)throw new Error(&#x27;chess.com answered &#x27;+r.status); const h=(await r.json()).hydratedGames||[]; for(const {game:g} of h){const c=g.chessGame,w=c.whitePlayer,b=c.blackPlayer;if(g.variant===&#x27;VARIANT_CHESS&#x27;&amp;&amp;c.initialFen.startsWith(&#x27;rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq&#x27;))rows.push([+g.legacyId,Math.floor(Date.parse(g.endedAt)/1000),w.displayName,w.finalRating,b.displayName,b.finalRating,w.result===&#x27;PLAYER_RESULT_WIN&#x27;?1:b.result===&#x27;PLAYER_RESULT_WIN&#x27;?-1:0,c.moveText])} if(h.length&lt;50)break} if(!rows.length){alert(&#x27;No bot games found on this account.&#x27;);return} location.href=&#x27;https://noamb15.github.io/knightline/#bots=&#x27;+encodeURIComponent(JSON.stringify([u,rows])) }catch(e){alert(&#x27;Could not read your bot games: &#x27;+e.message)}})()</textarea>
 </div></dialog>
 
+<dialog id="dRev"><div class="in"><h2>Import a chess.com review</h2>
+ <p class="mute">This bookmark sends a Game Review you have open on chess.com to this page. You get chess.com's own labels, scores, accuracy and game rating.</p>
+ <div class="desk"><a class="btn main" id="bm2" href="#" draggable="true">Import review</a><p class="small mute" id="bm2hint" style="margin-top:8px">Drag this button to your bookmarks bar once. Press Ctrl+Shift+B if the bar is hidden.</p></div>
+ <ol class="desk"><li>Open the Game Review of <a id="getlink" target="_blank" rel="noopener">this game</a><span id="getany">a game</span> on chess.com.</li><li>When you see the report, click the <b>Import review</b> bookmark.</li></ol>
+ <ol class="touch"><li>Copy the code below. Bookmark any page, then edit that bookmark: name it <b>Import review</b> and paste the code as its address.</li><li>Open the Game Review of a game on chess.com in this browser.</li><li>Type <b>Import review</b> in the address bar and tap the bookmark.</li></ol>
+ <p class="small mute">If chess.com has not reviewed the game yet, opening its review can use one of your daily reviews.</p>
+ <button class="btn" id="bm2copy" type="button">Copy bookmark code</button>
+ <button class="btn" type="button" data-close>Done</button>
+ <textarea id="bm2code" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">(async()=&gt;{let f;const box=document.createElement(&#x27;div&#x27;);try{
+if(!/(^|\.)chess\.com$/.test(location.hostname)){location.href=&#x27;https://www.chess.com/games/archive&#x27;;return}
+const m=location.pathname.match(/\/analysis\/game\/(live|daily|computer|coach)\/(\d+)\/review/);
+if(!m){alert(&#x27;Open the Game Review of a game on chess.com first. Then click this bookmark again.&#x27;);return}
+const kind=m[1],id=m[2];
+box.textContent=&#x27;Sending this review to Knightline...&#x27;;box.style.cssText=&#x27;position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:99999;background:#f4efe4;color:#1f1d1b;font:600 16px sans-serif;padding:14px 20px;border-radius:12px;box-shadow:0 6px 30px #0008&#x27;;document.body.append(box);
+f=document.createElement(&#x27;iframe&#x27;);f.style.cssText=&#x27;position:fixed;left:0;top:0;width:1200px;height:800px;opacity:.01;pointer-events:none;z-index:-1&#x27;;document.body.append(f);f.src=location.pathname;
+let got=null,bad=false;
+const hook=w=&gt;{if(w.knightline)return;w.knightline=1;const d=Object.getOwnPropertyDescriptor(w.MessageEvent.prototype,&#x27;data&#x27;);Object.defineProperty(w.MessageEvent.prototype,&#x27;data&#x27;,{configurable:true,get(){const v=d.get.call(this);try{if(/game-review/.test(this.target.url)&amp;&amp;v.byteLength){const t=new Uint8Array(v)[0];if(t===18)got=v;else if(t===26)bad=true}}catch(e){}return v}})};
+for(const end=Date.now()+45000;!got&amp;&amp;!bad&amp;&amp;Date.now()&lt;end;){await new Promise(r=&gt;setTimeout(r,25));const w=f.contentWindow;if(w&amp;&amp;w.location.href!==&#x27;about:blank&#x27;)hook(w)}
+if(!got)throw new Error(bad?&#x27;chess.com did not give a review for this game.&#x27;:&#x27;chess.com did not send the review in time. Try again.&#x27;);
+const h={},put=(w,we,b,be)=&gt;{h.White=String(w);h.Black=String(b);if(we)h.WhiteElo=String(we);if(be)h.BlackElo=String(be)};
+try{
+if(kind===&#x27;live&#x27;||kind===&#x27;daily&#x27;){const p=(await (await fetch(&#x27;/callback/&#x27;+kind+&#x27;/game/&#x27;+id)).json()).game.pgnHeaders;put(p.White,p.WhiteElo,p.Black,p.BlackElo)}
+else for(let p=1;p&lt;=10&amp;&amp;!h.White;p++){
+const c={username:context.user.username,page:p,pageSize:50};if(kind===&#x27;computer&#x27;)c.isVsComputer=true;
+const r=await fetch(&#x27;/service/player-game-archive-v2/chesscom.game_gateway.v2.GameGatewayService/HydrateGamesByCriteria&#x27;,{method:&#x27;POST&#x27;,headers:{&#x27;content-type&#x27;:&#x27;application/json&#x27;,&#x27;connect-protocol-version&#x27;:&#x27;1&#x27;},body:JSON.stringify({criteria:c,fieldMask:&#x27;game&#x27;})});
+const L=(await r.json()).hydratedGames||[],x=L.find(y=&gt;String(y.game.legacyId)===id);
+if(x){const w=x.game.chessGame.whitePlayer,b=x.game.chessGame.blackPlayer;put(w.displayName,w.finalRating,b.displayName,b.finalRating)}
+if(L.length&lt;50)break}
+}catch(e){}
+if(!h.White){const t=[...document.querySelectorAll(&#x27;[class*=&quot;user-username-component&quot;]&#x27;)].map(e=&gt;e.textContent.trim()).filter(Boolean).slice(0,2);if(!document.querySelector(&#x27;wc-chess-board.flipped&#x27;))t.reverse();if(t.length===2)put(t[0],0,t[1],0)}
+const z=new Uint8Array(await new Response(new Blob([got]).stream().pipeThrough(new CompressionStream(&#x27;gzip&#x27;))).arrayBuffer());let s=&#x27;&#x27;;for(const x of z)s+=String.fromCharCode(x);
+location.href=&#x27;https://noamb15.github.io/knightline/#review=&#x27;+encodeURIComponent(JSON.stringify([1,kind,id,h,btoa(s)]))
+}catch(e){alert(&#x27;Could not import this review: &#x27;+e.message)}finally{if(f)f.remove();setTimeout(()=&gt;box.remove(),4000)}})()</textarea>
+</div></dialog>
+
 <dialog id="dStops"><div class="in"><h2>Stop the review at</h2><div class="chips" id="chips"></div>
  <div class="seg" id="both"><button type="button" data-v="0">My moves only</button><button type="button" data-v="1">Both players</button></div>
  <label class="field">Playback speed<select id="speed"><option value="1300">Slow</option><option value="800" selected>Normal</option><option value="400">Fast</option></select></label>
@@ -299,7 +339,7 @@ const SAMPLE=`[Event "Play vs Bot"]
 [WhiteElo "700"]
 
 1. g3 e5 2. Nc3 d5 3. Nf3 Nc6 4. d4 exd4 5. Bg5 f6 6. Bh4 dxc3 7. bxc3 g5 8. Bg2 gxh4 9. gxh4 d4 10. Nxd4 Bc5 11. e4 Nxd4 12. cxd4 Bxd4 13. Qxd4 Qxd4 14. Rd1 Qb4+ 15. Ke2 Bg4+ 16. Kd3 Bxd1 17. Rxd1 O-O-O+ 18. Ke2 Qb5+ 19. c4 Qxc4+ 20. Kf3 Rxd1 21. Kg3 Rd3+ 22. f3 Nh6 23. Kh3 Rg8 24. Bf1 Rxf3# 0-1`;
-const LABELS={Brilliant:['!!','#0fa3a3'],Great:['!','#4b82d8'],Book:['book','#a07a4f'],Best:['star','#4f9d3f'],Forced:['arrow','#7d8794'],Excellent:['two','#6aa84f'],Good:['one','#82947c'],Inaccuracy:['?!','#c98f0a'],Miss:['x','#a85cc4'],Mistake:['?','#e07326'],Blunder:['??','#d63a36']};
+const LABELS={Brilliant:['!!','#0fa3a3'],Great:['!','#4b82d8'],Tricky:['!?','#7a5bd0'],Book:['book','#a07a4f'],Best:['star','#4f9d3f'],Forced:['arrow','#7d8794'],Excellent:['two','#6aa84f'],Good:['one','#82947c'],Inaccuracy:['?!','#c98f0a'],Miss:['x','#a85cc4'],Mistake:['?','#e07326'],Blunder:['??','#d63a36']};
 const ORDER=Object.keys(LABELS);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -481,6 +521,58 @@ function classify(){
   prevDrop=drop;carried=isTop&&!mate?-b.cp:null;
  });
 }
+/* ---------- chess.com's own review ---------- */
+/* The review page gets its data as one protobuf message. This splits a message into its numbered fields. */
+function fields(b){
+ const o={};let i=0;
+ const num=()=>{let r=0,s=1,c;do{if(i>=b.length)throw new Error('cut short');c=b[i++];r+=(c&127)*s;s*=128}while(c>127);return r};
+ const take=n=>{if(i+n>b.length)throw new Error('cut short');i+=n;return b.subarray(i-n,i)};
+ while(i<b.length){
+  const k=num(),w=k%8,v=w===0?num():w===2?take(num()):w===5?take(4):w===1?take(8):null;
+  if(v===null)throw new Error('unknown format');
+  (o[Math.floor(k/8)]=o[Math.floor(k/8)]||[]).push(v);
+ }
+ return o;
+}
+const REVIEW_LABELS={1:'Book',2:'Brilliant',3:'Great',4:'Best',5:'Excellent',6:'Good',7:'Inaccuracy',8:'Mistake',9:'Blunder',10:'Miss',11:'Forced',20:'Tricky'};
+/* Turns the message into a small record: {acc,rating,opening,result,moves:[[move, label, score, best line from here, line after it]]}.
+   Scores are from White's side: centipawns, or [mate in], negative when Black mates. */
+function readReview(bytes){
+ const sub=(o,...path)=>path.reduce((x,n)=>x&&x[n]?fields(x[n][0]):null,o),val=(o,n)=>o&&o[n]?o[n][0]:undefined,text=v=>v?new TextDecoder().decode(v):'';
+ const float=v=>v?new DataView(v.buffer,v.byteOffset,4).getFloat32(0,true):null;
+ const sq=n=>'abcdefgh'[(n-1)%8]+Math.ceil(n/8),uci=o=>o&&o[1]&&o[2]?sq(o[1][0])+sq(o[2][0])+(['','n','b','r','q'][val(o,3)||0]||''):null;
+ const line=a=>(a||[]).map(x=>uci(sub(fields(x),2,1))).filter(Boolean);
+ const g=sub(fields(bytes),2,2);if(!g)throw new Error('no review');
+ const r=sub(g,3),hi=sub(g,2),acc=sub(hi,3),card=sub(hi,5);
+ if(!r||!r[3])throw new Error('no moves');
+ if(!text(val(r,2)).startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq'))throw new Error('not a normal start');
+ const moves=r[3].map(x=>{
+  const p=fields(x),m=sub(p,2),s=sub(m,4,1)||{},label=REVIEW_LABELS[val(m,3)],own=uci(sub(m,1)),alt=uci(sub(p,3,1)),next=uci(sub(p,8)),cp=val(s,1)||0;
+  if(!label||!own)throw new Error('unknown move');
+  const more=line(p[7]),score=s[2]?[s[2][0]]:s[3]?[-s[3][0]]:cp%2?-(cp+1)/2:cp/2;
+  const after=more[0]===own&&more[1]===next?more.slice(1):next?[next]:[],rest=line(p[9]);
+  return [own,label,score,alt?(rest[0]===alt?rest:[alt]):null,after];
+ });
+ return {acc:[1,2].map(n=>float(val(acc,n))),rating:[1,2].map(n=>val(sub(card,n),4)||null),opening:text(val(sub(g,6),1)),result:({1:'1-0',2:'0-1',3:'1/2-1/2'})[val(sub(g,4),1)]||'*',moves};
+}
+/* A record as a game for this page. Labels, scores, accuracy and ratings stay chess.com's. */
+function reviewGame(rec){
+ const g=new Chess(),fens=[g.fen()],res=[],cls=[];let open=!!book,name='';
+ for(const [u] of rec.moves){if(!g.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'}))throw new Error('bad move '+u);fens.push(g.fen())}
+ const moves=g.history({verbose:true}),N=moves.length;
+ const score=(x,white)=>Array.isArray(x)?x[0]?{cp:x[0]>0===white?10000:-10000,mate:white?x[0]:-x[0]}:{cp:-10000,mate:0}:{cp:x*(white?1:-1)||0,mate:null};
+ for(let i=0;i<=N;i++){
+  const now=rec.moves[i],last=rec.moves[i-1],follow=last?last[4]:[];
+  /* The line from here starts with the better move if there was one, else with the move that was played. */
+  const pv=!now?follow:now[3]||(now[1]==='Book'&&follow.length?follow:[now[0],...now[4]]);
+  res.push({...score((last||now)[2],i%2===0),pv:pv.length?pv:null,cp2:null,mate2:null});
+ }
+ moves.forEach((m,i)=>{
+  if(open){const n=book.pos.get(bookKey(fens[i+1]));if(n===undefined)open=false;else if(n>=0)name=book.names[n]}
+  cls.push({c:rec.moves[i][1],opening:open?name:'',loss:0,punish:i>0&&['Mistake','Miss','Blunder'].includes(rec.moves[i-1][1]),best:res[i].pv&&res[i].pv[0],side:m.color});
+ });
+ return {fens,moves,res,cls};
+}
 /* ---------- drawing ---------- */
 const svg=b=>`<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${b}</g></svg>`;
 /* Chess pieces by Colin M.L. Burnett (Cburnett), used under the BSD licence. See README. */
@@ -575,9 +667,11 @@ function drawBoard(still){
  }
 }
 const sideCls=s=>G.cls.filter(c=>c.side===s);
-function accuracyOf(s){const a=sideCls(s);return a.length?100*Math.pow(Math.max(0,1-A.scale*a.reduce((x,c)=>x+c.loss,0)/a.length),A.power):0}
+/* chess.com cuts its accuracy off after one decimal instead of rounding it. */
+function accuracyOf(s){const o=G.official&&G.official.acc[s==='w'?0:1];if(o!=null)return Math.floor(o*10)/10;const a=sideCls(s);return a.length?100*Math.pow(Math.max(0,1-A.scale*a.reduce((x,c)=>x+c.loss,0)/a.length),A.power):0}
 /* Fewer than 5 moves say too little to rate, and without any rating in the PGN the level is unknown. */
 function ratingOf(s){
+ if(G.official)return G.official.rating[s==='w'?0:1]||'–';
  if(sideCls(s).length<5)return '–';
  const r=G.head.Result,p=r==='1-0'?1:r==='0-1'?0:.5;
  const w=+G.head.WhiteElo||0,b=+G.head.BlackElo||0,own=(s==='w'?w:b)||w||b,opp=(s==='w'?b:w)||own;
@@ -640,7 +734,7 @@ function drawCoach(){
  if(!ply){el.style.setProperty('--c','#b3aa9d');el.innerHTML=`<h3>Ready when you are</h3><p>Press play. The game runs and stops at ${both?'the key moves of both players':esc(player(G.me))+"'s key moves"}.</p>`;return}
  const i=ply-1,c=G.cls[i],e=evalOf(ply),x=explain(i),end=ply===G.moves.length;
  el.style.setProperty('--c',LABELS[c.c][1]);
- const art=c.c==='Best'?'the best move':c.c==='Book'?'a book move':c.c==='Excellent'||c.c==='Good'||c.c==='Forced'?c.c.toLowerCase():(c.c==='Inaccuracy'?'an ':'a ')+c.c.toLowerCase()+(TOP.includes(c.c)?' move':'');
+ const art=c.c==='Best'?'the best move':c.c==='Book'?'a book move':c.c==='Excellent'||c.c==='Good'||c.c==='Forced'?c.c.toLowerCase():(c.c==='Inaccuracy'?'an ':'a ')+c.c.toLowerCase()+(TOP.includes(c.c)||c.c==='Tricky'?' move':'');
  el.innerHTML=`<h3>${ic(c.c)}<span>${esc(G.moves[i].san)} is ${art}</span><em>${e.t}</em></h3><p>${esc(x.out.join(' '))}</p>${x.tip?`<p class="tip">${x.tip}</p>`:''}${playing?'':`<div class="acts">${x.bm?'<button class="btn" data-a="best" type="button">Show best move</button>':''}${end?'<button class="btn go" data-a="report" type="button">See report</button>':'<button class="btn go" data-a="go" type="button">Continue</button>'}</div>`}`;
 }
 function drawMoves(){
@@ -657,9 +751,10 @@ function drawMoves(){
 function drawReport(){
  $('me').innerHTML=['w','b'].map(s=>`<button type="button" data-s="${s}" aria-pressed="${G.me===s}">${esc(player(s))}</button>`).join('');
  const cnt=(s,k)=>sideCls(s).filter(c=>c.c===k).length,cell=n=>`<td class="${n?'':'zero'}">${n}</td>`;
- $('score').innerHTML=`<table class="score"><thead><tr><th>${esc(player('w'))}</th><th></th><th>${esc(player('b'))}</th></tr></thead><tbody><tr class="ac"><td><b>${accuracyOf('w').toFixed(1)}</b></td><td>Accuracy</td><td><b>${accuracyOf('b').toFixed(1)}</b></td></tr><tr class="ac gr" title="Estimated from this game only: accuracy, both players' ratings and the result. It needs a rating in the PGN."><td><b>${ratingOf('w')}</b></td><td>Game rating<small>estimate</small></td><td><b>${ratingOf('b')}</b></td></tr>${ORDER.map(k=>`<tr>${cell(cnt('w',k))}<td>${ic(k)}<span>${k}</span></td>${cell(cnt('b',k))}</tr>`).join('')}</tbody></table>`;
- $('opening').textContent=G.opening?'Opening: '+G.opening:book?'':'The opening book did not load, so opening moves are graded like any other move.';
- $('lite').hidden=!usedLite;
+ $('score').innerHTML=`<table class="score"><thead><tr><th>${esc(player('w'))}</th><th></th><th>${esc(player('b'))}</th></tr></thead><tbody><tr class="ac"><td><b>${accuracyOf('w').toFixed(1)}</b></td><td>Accuracy</td><td><b>${accuracyOf('b').toFixed(1)}</b></td></tr><tr class="ac gr" title="${G.official?'From chess.com.':"Estimated from this game only: accuracy, both players' ratings and the result. It needs a rating in the PGN."}"><td><b>${ratingOf('w')}</b></td><td>Game rating${G.official?'':'<small>estimate</small>'}</td><td><b>${ratingOf('b')}</b></td></tr>${ORDER.filter(k=>k!=='Tricky'||cnt('w',k)+cnt('b',k)).map(k=>`<tr>${cell(cnt('w',k))}<td>${ic(k)}<span>${k}</span></td>${cell(cnt('b',k))}</tr>`).join('')}</tbody></table>`;
+ $('opening').textContent=G.opening?'Opening: '+G.opening:book||G.official?'':'The opening book did not load, so opening moves are graded like any other move.';
+ $('lite').hidden=!usedLite||!!G.official;
+ $('own').hidden=!G.official;$('get').hidden=!!G.official;
  drawGraph('g1');
 }
 function render(still){
@@ -761,6 +856,21 @@ async function analyze(p,gid){
   }
  })();
 }
+/* Shows an imported review. It needs no engine. */
+function openReview(rec,gid){
+ token++;halt();line=null;curId=gid;
+ const want=name.toLowerCase(),game=reviewGame(rec),b=(rec.head.Black||'').toLowerCase()===want,w=(rec.head.White||'').toLowerCase()===want;
+ G={...game,head:rec.head,opening:rec.opening,official:{acc:rec.acc,rating:rec.rating},me:b&&!w?'b':'w'};
+ $('msg').textContent='';flip=G.me==='b';phase='report';ply=G.moves.length;saveScore();render(true);if(scrollY)scrollTo(0,0);
+}
+$('useown').onclick=()=>analyze({fens:G.fens,moves:G.moves,head:G.head},curId);
+/* chess.com's review page for a game from the list, or for any game when none is open. */
+function askReview(){
+ const id=(curId||'').replace(/^[ck]/,''),g=games.find(x=>x.id===curId),kind={c:'computer',k:'coach'}[(curId||'')[0]]||(g&&/\/daily\//.test(g.url)?'daily':'live'),known=phase==='report'&&/^\d+$/.test(id);
+ $('getlink').hidden=!known;$('getany').hidden=known;if(known)$('getlink').href=`https://www.chess.com/analysis/game/${kind}/${id}/review`;
+ $('dRev').showModal();
+}
+$('imp').onclick=$('getrev').onclick=askReview;
 /* Returns an error message, or nothing if the game was loaded. */
 function loadText(txt){
  txt=String(txt||'').replace(/^\uFEFF/,'').trim();
@@ -790,9 +900,19 @@ addEventListener('paste',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||phase==
 $('file').onclick=()=>$('pgnfile').click();
 $('pgnfile').onchange=e=>{const f=e.target.files[0];readFile(f);e.target.value=''};
 $('sample').onclick=()=>loadText(SAMPLE);
-$('bmcopy').onclick=()=>{const b=$('bmcopy'),ok=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy bookmark code',2000)},old=()=>{const t=$('bmcode');t.select();document.execCommand('copy')?ok():b.textContent='Copy failed'};
- try{navigator.clipboard.writeText($('bmcode').value).then(ok,old)}catch(e){old()}};
-$('cancel').onclick=$('newg').onclick=home;
+/* Each bookmark has a button to drag, a hint and its code. */
+function bookmark(id){
+ const link=$(id),code=$(id+'code'),copy=$(id+'copy');
+ link.href=code.value='javascript:'+encodeURIComponent(code.value.trim());
+ link.onclick=e=>{e.preventDefault();$(id+'hint').textContent='Do not click it here. Drag it up to your bookmarks bar.'};
+ copy.onclick=()=>{
+  const ok=()=>{copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy bookmark code',2000)},old=()=>{code.select();document.execCommand('copy')?ok():copy.textContent='Copy failed'};
+  try{navigator.clipboard.writeText(code.value).then(ok,old)}catch(e){old()}
+ };
+}
+bookmark('bm');bookmark('bm2');
+/* After an import the game list has not been loaded yet. */
+$('cancel').onclick=$('newg').onclick=()=>{home();if(user&&!games.length&&!loading)openUser(user)};
 for(const d of document.querySelectorAll('dialog'))d.onclick=e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()};
 let drag=0;
 /* Dragging selected text or a link also fires these events, so react to files only. */
@@ -914,7 +1034,7 @@ function drawGames(){
  for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.v===kind);
  $('list').innerHTML=L.map(g=>{
   const white=g.w.toLowerCase()===me,opp=white?g.b:g.w,elo=white?g.be:g.we,r=white?g.res:-g.res,s=scores[g.id];
-  return `<button type="button" class="game" data-id="${esc(g.id)}"><i class="${r>0?'win':r<0?'loss':'draw'}">${r>0?'Win':r<0?'Loss':'Draw'}</i><span><b>${esc(opp)}</b> <small>${esc(elo||'')}</small><small class="sub"><u class="${white?'w':'b'}" title="You played ${white?'White':'Black'}"></u>${esc(g.time)} · ${ago(g.end)} · ${+g.n} moves</small></span><em>${s?(+s[white?0:1]).toFixed(1)+'%':'Review'}</em></button>`;
+  return `<button type="button" class="game" data-id="${esc(g.id)}"><i class="${r>0?'win':r<0?'loss':'draw'}">${r>0?'Win':r<0?'Loss':'Draw'}</i><span><b>${esc(opp)}</b> <small>${esc(elo||'')}</small><small class="sub"><u class="${white?'w':'b'}" title="You played ${white?'White':'Black'}"></u>${esc(g.time)} · ${ago(g.end)} · ${+g.n} moves${reviewOf(g.id)?' · chess.com review':''}</small></span><em>${s?(+s[white?0:1]).toFixed(1)+'%':'Review'}</em></button>`;
  }).join('')||(loading?'':`<p class="mute">${kind==='bot'?'No bot games yet.':'No games here yet.'}</p>`);
  $('gload').hidden=!loading;
  $('older').hidden=loading||!months.length||kind==='bot';
@@ -924,7 +1044,9 @@ function drawGames(){
 }
 function pick(id){
  const g=[...games,...bots()].find(x=>x.id===id);if(!g)return;
+ const saved=reviewOf(id);
  try{
+  if(saved){loadBook().then(()=>openReview(saved,id)).catch(()=>{});return}
   const p=g.tcn?{...decode(g.tcn),head:{White:g.w,Black:g.b,WhiteElo:String(g.we||''),BlackElo:String(g.be||''),Result:g.res>0?'1-0':g.res<0?'0-1':'1/2-1/2'}}:parse(g.pgn);
   analyze(p,g.id);
  }catch(e){$('gmsg').textContent=e.message}
@@ -947,6 +1069,26 @@ function takeBots(){
   return true;
  }catch(e){$('msg').textContent='The bot games could not be read. Click the bookmark on chess.com again.';return false}
 }
+/* The bookmark opens this page with one review after the #, which never leaves the browser. */
+const reviewOf=id=>{const r=mem.get('review.'+id,null);return r&&Array.isArray(r.moves)&&r.head?r:null};
+function takeReview(){
+ if(!location.hash.startsWith('#review='))return false;
+ const raw=location.hash.slice(8);history.replaceState(null,'',location.pathname+location.search);
+ (async()=>{
+  try{
+   const [v,kind,id,head,data]=JSON.parse(decodeURIComponent(raw));
+   if(v!==1||!/^\d+$/.test(id)||!['live','daily','computer','coach'].includes(kind)||!head)throw new Error('unknown data');
+   const packed=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),bytes=new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+   const rec=readReview(bytes),gid=({computer:'c',coach:'k'}[kind]||'')+id,bot=bots().find(g=>g.id===gid);
+   rec.head={};for(const k of ['White','Black','WhiteElo','BlackElo'])if(head[k])rec.head[k]=(kind==='computer'?cleanBot(head[k]):String(head[k])).slice(0,60);
+   if(bot)rec.head={White:bot.w,Black:bot.b,WhiteElo:String(bot.we||''),BlackElo:String(bot.be||'')};
+   rec.head.Result=rec.result;
+   await loadBook();openReview(rec,gid);mem.set('review.'+gid,rec);
+  }catch(e){home();$(user?'gmsg':'msg').textContent='The chess.com review could not be read. Open it on chess.com and click the bookmark again.'}
+ })();
+ return true;
+}
+const takeHash=()=>takeBots()||takeReview();
 $('fUser').onsubmit=e=>{e.preventDefault();$('msg').textContent='';kind='all';openUser($('uname').value)};
 $('kind').onclick=e=>{const b=e.target.closest('[data-v]');if(b){kind=b.dataset.v;drawGames()}};
 $('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b)pick(b.dataset.id)};
@@ -959,13 +1101,11 @@ $('older').onclick=async()=>{
  if(id===loadId){loading=false;if(phase==='games')drawGames()}
 };
 $('sync').onclick=()=>$('dCC').showModal();
-$('bm').href=$('bmcode').value='javascript:'+encodeURIComponent($('bmcode').value.trim());
-$('bm').onclick=e=>{e.preventDefault();$('bmhint').textContent='Do not click it here. Drag it up to your bookmarks bar.'};
-addEventListener('hashchange',takeBots);
+addEventListener('hashchange',takeHash);
 $('uname').value=user;
 if(phone())$('depth').value='12';
 render(true);
-if(!takeBots()&&user)openUser(user);
+if(!takeHash()&&user)openUser(user);
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

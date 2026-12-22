@@ -16,6 +16,11 @@ The analysis runs on your device. The site asks chess.com for the games of the u
 ## Bot games
 chess.com's public game list leaves out games against bots. The **Sync bot games** bookmark reads them from chess.com while you are logged in, then opens Knightline with them. They are saved only in your browser. It uses the same request as chess.com's own Game History page, which is not a documented API, so a change there could break it.
 
+## chess.com's own review
+The **Import review** bookmark brings in a Game Review that you have open on chess.com. Knightline then shows chess.com's own labels, scores, accuracy and game rating instead of its own. Imported reviews are saved in your browser, so the game opens the same way next time.
+
+Checked against 243 real reviews (17,500 moves): every label, score, accuracy and game rating came through unchanged. The review travels in the part of the address after the `#`, which is never sent to a server. Like the bot game bookmark, it depends on how chess.com's site works today, so a change there could break it. Opening the review of a game that chess.com has not reviewed yet can use one of your daily reviews.
+
 ## How moves are graded
 The grading is tuned to give the same answers as chess.com's Game Review. It was worked out from 240 of its reviews (17,320 moves, players rated 100 to 3,465). All numbers below are at the default depth of 14.
 
@@ -27,7 +32,7 @@ The grading is tuned to give the same answers as chess.com's Game Review. It was
 
 The label number comes from the same games the limits were tuned on. When half of the games were kept out of the tuning, the result on that half was about 67%. The accuracy and rating numbers are from games kept out of the fitting.
 
-It cannot reach 100%. chess.com scores moves with its own private engine, Torch, and Knightline uses Stockfish. The two often disagree about which of two good moves is best, and most of the differences are Best against Excellent.
+For exactly the same result, import chess.com's own review (see above). Without that it cannot reach 100%: chess.com scores moves with its own private engine, Torch, and Knightline uses Stockfish. The two often disagree about which of two good moves is best, and most of the differences are Best against Excellent.
 
 ### The rules
 - **Win chance:** a move is graded by the win chance it loses. The same lead is worth more to stronger players, so the curve depends on the average rating of both. Without a rating in the PGN, Knightline uses 1000.

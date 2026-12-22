@@ -9,7 +9,7 @@ const logic = script.slice(0, script.indexOf('/* ---------- drawing'));
 
 let legal = 30;
 class Chess { fen() { return 'start' } moves() { return Array(legal).fill({}) } }
-const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,sacrifice(h){hanging=()=>h;see=()=>h.v},swing(f){material=f},torch,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
+const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,readReview,reviewGame,sacrifice(h){hanging=()=>h;see=()=>h.v},swing(f){material=f},torch,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
 
 const mv = { from: 'e2', to: 'e4', color: 'w' };
 page.swing(() => 0);
@@ -110,10 +110,13 @@ test('mate one move late', () => {
   assert.equal(label({ cp: 10000, mate: 4, pv: ['d2d4'] }, { cp: -10000, mate: -4 }), 'Excellent');
 });
 
-test('bookmark code compiles', () => {
-  const code = html.match(/<textarea id="bmcode"[^>]*>([\s\S]*?)<\/textarea>/)[1]
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
-  new Function(code);
+test('both bookmarks compile and open the real site', () => {
+  for (const id of ['bmcode', 'bm2code']) {
+    const code = html.match(new RegExp(`<textarea id="${id}"[^>]*>([\\s\\S]*?)</textarea>`))[1]
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
+    new Function(code);
+    assert.ok(code.includes("location.href='https://noamb15.github.io/knightline/#"), id);
+  }
 });
 test('every button id the script uses exists', () => {
   for (const [, id] of script.matchAll(/\$\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
@@ -155,3 +158,55 @@ test('a position outside the book is graded normally', () => {
   assert.equal(bookLabel(odd, 70).c, 'Inaccuracy');
 });
 test('a real blunder is never hidden by the book', () => assert.equal(bookLabel(e4, 900).c, 'Mistake'));
+
+/* Importing chess.com's own review. The message is built here field by field, in the same format chess.com sends. */
+const varint = n => { const o = []; do { o.push(n % 128 + (n > 127 ? 128 : 0)); n = Math.floor(n / 128) } while (n); return o };
+const num = (f, n) => [...varint(f * 8), ...varint(n)];
+const msg = (f, ...parts) => { const b = parts.flat(3); return [...varint(f * 8 + 2), ...varint(b.length), ...b] };
+const str = (f, t) => msg(f, [...new TextEncoder().encode(t)]);
+const float = (f, x) => [f * 8 + 5, ...new Uint8Array(new Float32Array([x]).buffer)];
+const square = s => 'abcdefgh'.indexOf(s[0]) + 1 + (s[1] - 1) * 8;
+const moveMsg = u => [...num(1, square(u)), ...num(2, square(u.slice(2))), ...(u[4] ? num(3, ' nbrq'.indexOf(u[4])) : [])];
+const cp = n => num(1, n < 0 ? -2 * n - 1 : 2 * n);
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const played = (u, label, score, { alt, altLine = [], next, after = [] } = {}) => msg(3,
+  msg(2, msg(1, moveMsg(u)), num(3, label), msg(4, msg(1, score))),
+  alt ? msg(3, msg(1, moveMsg(alt))) : [], after.map(x => msg(7, msg(2, msg(1, moveMsg(x))))),
+  next ? msg(8, moveMsg(next)) : [], altLine.map(x => msg(9, msg(2, msg(1, moveMsg(x))))));
+const review = (moves, start = START) => new Uint8Array(msg(2, msg(2,
+  msg(2, msg(3, float(1, 73.85), float(2, 76.28)), msg(5, msg(1, num(4, 550)), msg(2, num(4, 1050)))),
+  msg(3, str(2, start), ...moves), msg(4, num(1, 2)), msg(6, str(1, 'Test Opening')))));
+
+test('an imported review keeps every label, score, accuracy and rating', () => {
+  const rec = page.readReview(review([
+    played('e2e4', 1, cp(32), { next: 'e7e5', after: ['e2e4', 'e7e5'] }),
+    played('f7f6', 8, cp(-150), { alt: 'e7e5', altLine: ['e7e5', 'g1f3'], next: 'd2d4' }),
+    played('d2d4', 3, cp(0)), played('g7g5', 9, num(2, 1)), played('d1h5', 20, num(3, 2)), played('a2a1q', 11, num(2, 0)),
+  ]));
+  assert.deepEqual(rec.moves.map(m => m[1]), ['Book', 'Mistake', 'Great', 'Blunder', 'Tricky', 'Forced']);
+  assert.deepEqual(rec.moves.map(m => m[2]), [32, -150, 0, [1], [-2], [0]]);
+  assert.deepEqual(rec.moves[1].slice(3), [['e7e5', 'g1f3'], ['d2d4']]);
+  assert.deepEqual(rec.moves[0].slice(3), [null, ['e7e5']]);
+  assert.equal(rec.moves[5][0], 'a2a1q');
+  assert.deepEqual([rec.rating, rec.opening, rec.result], [[550, 1050], 'Test Opening', '0-1']);
+  assert.ok(Math.abs(rec.acc[0] - 73.85) < 1e-4 && Math.abs(rec.acc[1] - 76.28) < 1e-4);
+});
+test('imported scores are turned to the side to move, and the better move is shown', () => {
+  const list = [];
+  class Board { fen() { return START } move(m) { list.push({ ...m, color: list.length % 2 ? 'b' : 'w' }); return m } history() { return list } }
+  const { reviewGame, readReview } = new Function('Chess', 'document', logic + ';return{reviewGame,readReview}')(Board, {});
+  const g = reviewGame(readReview(review([played('e2e4', 4, cp(30)), played('f7f6', 8, cp(150), { alt: 'e7e5' }), played('d2d4', 4, num(2, 3)), played('g7g5', 4, num(2, 0))])));
+  assert.deepEqual(g.res.map(r => r.cp), [30, -30, 150, -10000, -10000]);
+  assert.deepEqual(g.res.map(r => r.mate), [null, null, null, -3, 0]);
+  assert.deepEqual(g.cls.map(c => c.c), ['Best', 'Mistake', 'Best', 'Best']);
+  assert.equal(g.cls[1].best, 'e7e5');
+  assert.deepEqual(g.cls.map(c => c.punish), [false, false, true, false]);
+});
+test('a broken or unusual review is refused', () => {
+  const good = review([played('e2e4', 4, cp(30))]);
+  assert.throws(() => page.readReview(good.slice(0, 40)));
+  assert.throws(() => page.readReview(new Uint8Array([1, 2, 3])));
+  assert.throws(() => page.readReview(new Uint8Array(msg(3, num(1, 1)))));
+  assert.throws(() => page.readReview(review([played('e2e4', 15, cp(30))])));
+  assert.throws(() => page.readReview(review([played('e2e4', 4, cp(30))], '8/8/8/8/8/8/8/K1k5 w - - 0 1')));
+});
