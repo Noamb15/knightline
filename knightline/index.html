@@ -966,9 +966,11 @@ function fromBot([id,end,w,we,b,be,res,tcn]){
  const bw=/-BOT$/.test(w);
  return {id:'c'+id,url:'https://www.chess.com/game/computer/'+id,end,w:bw?cleanBot(w):w,we,b:bw?b:cleanBot(b),be,res,bot:true,time:'Bot',n:Math.ceil(tcn.length/4),tcn};
 }
+/* The number of the last move in the PGN. Older games come without a move number in their final position. */
+function moveCount(pgn){const n=pgn.split('\n\n').pop().replace(/\{[^}]*\}/g,'').match(/\d+(?=\.)/g);return n?+n.pop():0}
 function fromApi(g){
- const [base,inc]=g.time_control.split('+'),m=/^\d+$/.test(base)?(+base<60?base+' sec':+(base/60).toFixed(1)+(inc?' + '+inc:' min')):(g.time_control.split('/')[1]/86400)+' day',f=g.fen.split(' ');
- return {id:g.url.split('/').pop(),url:g.url,end:g.end_time,w:g.white.username,we:g.white.rating,b:g.black.username,be:g.black.rating,res:g.white.result==='win'?1:g.black.result==='win'?-1:0,bot:false,time:m,n:f[1]==='w'?f[5]-1:+f[5],pgn:g.pgn};
+ const [base,inc]=g.time_control.split('+'),m=/^\d+$/.test(base)?(+base<60?base+' sec':+(base/60).toFixed(1)+(inc?' + '+inc:' min')):(g.time_control.split('/')[1]/86400)+' day';
+ return {id:g.url.split('/').pop(),url:g.url,end:g.end_time,w:g.white.username,we:g.white.rating,b:g.black.username,be:g.black.rating,res:g.white.result==='win'?1:g.black.result==='win'?-1:0,bot:false,time:m,n:moveCount(g.pgn),pgn:g.pgn};
 }
 /* chess.com packs each move into two characters: the from square and the to square. */
 const TCN='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?{~}(^)[_]@#$,./&-*++=';

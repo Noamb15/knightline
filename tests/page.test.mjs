@@ -138,6 +138,14 @@ test('castling written as king takes rook', () => {
 test('castling written as a king move', () => assert.equal(decoded('eg', { e1: K, h1: R }), 'e1g1'));
 test('promotion', () => assert.equal(decoded('W~'), 'a7a8q'));
 
+test('the move count of a listed game comes from its PGN', () => {
+  const count = new Function(script.match(/function moveCount.*/)[0] + ';return moveCount')();
+  const head = '[Event "Live Chess"]\n[Date "2022.12.01"]\n\n';
+  assert.equal(count(head + '1. e4 {[%clk 0:00:59.9]} 1... e5 {[%clk 0:00:58.1]} 2. Nf3 {[%clk 0:00:57]} 1-0\n'), 2);
+  assert.equal(count(head + '1. d4 d5 2. c4 e6 1/2-1/2'), 2);
+  assert.equal(count(head + '0-1'), 0);
+});
+
 /* Opening book, using real positions and the shipped book file. */
 const bookFile = JSON.parse(readFileSync(new URL('../knightline/openings.json', import.meta.url), 'utf8'));
 const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
