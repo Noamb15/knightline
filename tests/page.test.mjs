@@ -9,7 +9,7 @@ const logic = script.slice(0, script.indexOf('/* ---------- drawing'));
 
 let legal = 30;
 class Chess { fen() { return 'start' } moves() { return Array(legal).fill({}) } }
-const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,readReview,reviewGame,sacrifice(h){hanging=()=>h;see=()=>h.v},swing(f){material=f},torch,setBook,bookKey,set(g){G=g},get(){return G.cls}}')(Chess, {});
+const page = new Function('Chess', 'document', logic + ';return{classify,gameRating,readReview,reviewGame,sacrifice(h){hanging=()=>h;see=()=>h.v},swing(f){material=f},torch,setBook,bookKey,linkEnd,bookMoves,set(g){G=g},get(){return G.cls}}')(Chess, {});
 
 const mv = { from: 'e2', to: 'e4', color: 'w' };
 page.swing(() => 0);
@@ -104,6 +104,34 @@ test('material along a line counts captures and promotions for the side to move'
   assert.equal(material('x', ['a1a8', 'b7b8', 'c7c8q']), 4);
   assert.equal(material('x', ['a1a8', 'h1h2', 'c7c8q']), 5);
 });
+/* The trained grader. Its trees are flat lists of [feature, limit, right branch] and [-1, value, 0]. */
+const learned = model => new Function('Chess', 'document', logic + ';return{vote:x=>{model=M;return vote(x)},relabel(features,cls,on=true,bk={end:null,on:cls.map((c,i)=>i<2)}){moveFeatures=()=>features;bookMoves=()=>bk;model=on?M:null;G={res:features.map(()=>({l:[],h:[[14]]})),moves:features.map(()=>({from:"e2",to:"e4"})),cls};relabel();return G.cls}}'.replace(/\bM\b/g, JSON.stringify(model)))(Chess, {});
+const pickTree = (feature, label) => Array.from({ length: 12 }, (_, k) => [feature, .5, 2, -1, 0, 0, -1, k === label ? 5 : 0, 0]);
+test('a tree sends a move left or right by its limit', () => {
+  const m = learned({ k: 12, trees: pickTree(0, 9) });
+  assert.equal(m.vote([.5])[9], 0); assert.equal(m.vote([.6])[9], 5);
+});
+test('trained labels keep Forced, and Book only on book positions', () => {
+  const cls = () => [{ c: 'Best', raw: .2, loss: .2 }, { c: 'Forced', raw: 0, loss: 0 }, { c: 'Good', raw: .3, loss: .3 }, { c: 'Good', raw: .4, loss: .4 }];
+  const book = pickTree(0, 10).map((t, k) => k === 4 ? [-1, 1, 0] : t), m = learned({ k: 12, trees: book });
+  assert.deepEqual(m.relabel([[1], [1], [0], [1]], cls()).map(c => c.c), ['Book', 'Forced', 'Excellent', 'Excellent']);
+  assert.deepEqual(m.relabel([[1], [1], [0], [1]], cls()).map(c => c.loss), [0, 0, .3, .4]);
+  assert.deepEqual(m.relabel([[1], [1], [0], [1]], cls(), false).map(c => c.c), ['Best', 'Forced', 'Good', 'Good']);
+  assert.deepEqual(m.relabel([[0], [1], [1], [1]], cls(), true, { end: 3, on: [true, true, true, false] }).map(c => c.c), ['Excellent', 'Forced', 'Book', 'Excellent']);
+  const harsh = learned({ k: 12, trees: pickTree(0, 9).map((t, k) => k === 4 ? [-1, 1, 0] : t) }), one = best => harsh.relabel([[1]], [{ c: 'Best', best, raw: 0, loss: 0 }])[0].c;
+  assert.deepEqual([one('d2d4'), one('e2e4')], ['Blunder', 'Excellent']);
+});
+
+test('the shipped model gives the same answers as the training code', () => {
+  const m = new Function('Chess', 'document', logic + ';return{set:setModel,trees:x=>share(vote(x)),nets:rows=>model.net.nets.map(n=>think(rows,n))}')(Chess, {});
+  m.set(JSON.parse(readFileSync(new URL('../knightline/labels.json', import.meta.url), 'utf8')));
+  // Values from a run that matched the Python training code to 0.0005 on 4,490 moves.
+  const rows = [0, 1, 2].map(i => [2, ...Array.from({ length: 82 }, (_, j) => (i + j) % 5)]), near = (a, b) => assert.ok(Math.abs(a - b) < .002, `${a} is not ${b}`);
+  const [a, b] = m.nets(rows); near(a[0][2], .501); near(a[2][2], .712); near(b[0][4], .392); near(b[2][2], .876);
+  near(m.trees(rows[0])[2], .635); near(m.trees(rows[0])[4], .205);
+  for (const r of [...a, ...b]) near(r.reduce((x, y) => x + y), 1);
+});
+
 test('missed mate in 1', () => assert.equal(label({ cp: 10000, mate: 1, pv: ['d2d4'] }, { cp: -900 }), 'Miss'));
 test('mate one move late', () => {
   assert.equal(label({ cp: 10000, mate: 2, pv: ['d2d4'] }, { cp: -10000, mate: -2 }), 'Good');
@@ -164,6 +192,24 @@ test('opening move is Book and has a name', () => {
 test('a position outside the book is graded normally', () => {
   assert.equal(bookLabel(odd, 20).c, 'Good');
   assert.equal(bookLabel(odd, 70).c, 'Inaccuracy');
+});
+const sans = 'd4 Nf6 Nf3 e6 Bg5 h6 Bh4 O-O O-O'.split(' ').map(san => ({ ...mv, san })), link = x => 'https://www.chess.com/openings/' + x;
+test('the opening link gives the last book move', () => {
+  const end = x => page.linkEnd(x && link(x), sans);
+  assert.equal(end('Indian-Game-2.Nf3-e6-3.Bg5'), 5);
+  assert.equal(end('Indian-Game-2.Nf3-e6'), 4);
+  assert.equal(end('Indian-Game...3.Bg5-h6-4.Bh4-O-O'), 8);
+  assert.equal(end('Indian-Game-1...Nf6'), 2);
+  assert.equal(end('Undefined'), 0);
+  assert.equal(end('Indian-Game'), null); assert.equal(end('Indian-Game-3.Bf4'), null); assert.equal(end('Indian-Game-9.Bf4'), null); assert.equal(end(''), null);
+});
+test('book moves follow the link, and can come back without it', () => {
+  const fens = ['s', 'a', 'b', 'c', 'd'], k = page.bookKey, on = ECOUrl => { page.set({ fens, moves: sans.slice(0, 4), head: { ECOUrl } }); return page.bookMoves().on };
+  page.setBook({ names: [], pos: [k('a'), k('c')].join(' '), off: k('b') });
+  assert.deepEqual(on(''), [true, false, true, false]);
+  assert.deepEqual(on(link('Indian-Game-2.Nf3-e6')), [true, false, true, true]);
+  assert.deepEqual(on(link('Indian-Game-1.d4')), [true, false, false, false]);
+  page.setBook({ names: [], pos: '' });
 });
 test('a real blunder is never hidden by the book', () => assert.equal(bookLabel(e4, 900).c, 'Mistake'));
 

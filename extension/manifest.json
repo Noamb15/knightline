@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Knightline: chess.com reviews",
+  "version": "1.0.0",
+  "description": "Opens chess.com's own Game Review of a game in Knightline.",
+  "minimum_chrome_version": "111",
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://noamb15.github.io/knightline/*"], "js": ["knightline.js"], "run_at": "document_start" },
+    { "matches": ["https://www.chess.com/*"], "js": ["capture.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.chess.com/*"], "js": ["relay.js"], "run_at": "document_start" }
+  ]
+}

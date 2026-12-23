@@ -1,12 +1,10 @@
-// Builds knightline/openings.json from the lichess opening list (CC0).
+// Builds knightline/openings.json: names from the lichess opening list (CC0), book positions from chess.com's opening links.
 //
 // Usage: put a.tsv to e.tsv from https://github.com/lichess-org/chess-openings and
-// chess.js 0.10.3 (https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.js) in one folder, then run
+// chess.js 0.10.3 (https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.js) in one folder, make book.json there with
+// scripts/chesscom_book.mjs, then run
 //   node scripts/build_openings.mjs <folder>
-//
-// Optional: popular.json in the same folder, { position key: times seen }. Those positions count as book too, without a
-// name. The shipped file adds the positions seen at least 5 times in 10,075 public chess.com games (first 24 half-moves),
-// because chess.com's own book is bigger than the lichess list.
+// Without book.json only the lichess list counts as book. The shipped file uses 202,719 public chess.com games.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -33,7 +31,13 @@ for (const f of 'abcde') {
     });
   }
 }
-const listed = pos.size, popular = join(dir, 'popular.json');
-if (existsSync(popular)) for (const key of Object.keys(JSON.parse(readFileSync(popular, 'utf8')))) if (!pos.has(key)) pos.set(key, -1);
-writeFileSync(new URL('../knightline/openings.json', import.meta.url), JSON.stringify({ names, pos: [...pos].map(([k, n]) => n < 0 ? k : k + ':' + n).join(' ') }));
-console.log(`${names.length} names, ${listed} positions from the list, ${pos.size - listed} popular ones added`);
+const listed = pos.size, off = new Set(), file = join(dir, 'book.json');
+if (existsSync(file)) {
+  const b = JSON.parse(readFileSync(file, 'utf8')), not = new Set([...b.off, ...b.out]);
+  // A named position that chess.com does not count keeps its name for the title.
+  for (const [k, n] of [...pos]) if (not.has(k)) { if (n < 0) pos.delete(k); else off.add(k) }
+  for (const k of b.book) if (!pos.has(k)) pos.set(k, -1);
+  for (const k of b.off) off.add(k);
+}
+writeFileSync(new URL('../knightline/openings.json', import.meta.url), JSON.stringify({ names, pos: [...pos].map(([k, n]) => n < 0 ? k : k + ':' + n).join(' '), off: [...off].join(' ') }));
+console.log(`${names.length} names, ${listed} positions from the list, ${pos.size} in the file, ${off.size} marked as not book`);

@@ -233,7 +233,7 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
    <p class="mute" id="gload">Getting your games from chess.com...</p>
    <button class="btn sm" id="older" type="button">Load older games</button>
   </div>
-  <div class="foot" id="fPick"><label class="field">Analysis<select id="depth"><option value="12">Fast</option><option value="14" selected>Balanced</option><option value="16">Deep</option><option value="18">Deepest (slow)</option></select></label></div>
+  <div class="foot" id="fPick"><label class="field">Analysis<select id="depth"><option value="12">Fast</option><option value="14">Balanced</option><option value="16" selected>Deep</option><option value="18">Deepest (slow)</option></select></label></div>
 
   <div class="body" id="vLoad" hidden>
    <p class="big" id="vs"></p>
@@ -250,7 +250,7 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
    <p class="small mute" id="lite" hidden>The full engine could not load here, so this review used the smaller Stockfish 19. Reload the page to try again.</p>
    <div id="score"></div>
    <div class="srcbox" id="own" hidden><p><b>This is chess.com's own review.</b> The labels, scores, accuracy and game rating are theirs.</p><button class="btn sm" id="useown" type="button">Review it with Stockfish instead</button></div>
-   <div class="srcbox" id="get" hidden><p>Want exactly what chess.com says? Bring in its own review of this game.</p><button class="btn sm" id="getrev" type="button">Get chess.com's review</button></div>
+   <div class="srcbox" id="get" hidden><p>This review is from Stockfish, so some labels differ from chess.com. Bring in chess.com's own review to see exactly what it says. For a game chess.com has not reviewed yet, this can use one of your daily reviews.</p><p class="err" id="getmsg" role="status"></p><button class="btn sm" id="getrev" type="button">Get chess.com's review</button></div>
   </div>
   <div class="foot" id="fReport" hidden>
    <button class="btn main" id="start" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Start review</button>
@@ -293,6 +293,7 @@ body.drag::after{content:"Drop the .pgn file";position:fixed;inset:12px;border:3
  <div class="desk"><a class="btn main" id="bm2" href="#" draggable="true">Import review</a><p class="small mute" id="bm2hint" style="margin-top:8px">Drag this button to your bookmarks bar once. Press Ctrl+Shift+B if the bar is hidden.</p></div>
  <ol class="desk"><li>Open the Game Review of <a id="getlink" target="_blank" rel="noopener">this game</a><span id="getany">a game</span> on chess.com.</li><li>When you see the report, click the <b>Import review</b> bookmark.</li></ol>
  <ol class="touch"><li>Copy the code below. Bookmark any page, then edit that bookmark: name it <b>Import review</b> and paste the code as its address.</li><li>Open the Game Review of a game on chess.com in this browser.</li><li>Type <b>Import review</b> in the address bar and tap the bookmark.</li></ol>
+ <p class="small mute desk">Want it without a bookmark? The <a href="https://github.com/Noamb15/knightline/tree/main/extension#readme" target="_blank" rel="noopener">Knightline extension</a> gets the review as soon as you pick a game.</p>
  <p class="small mute">If chess.com has not reviewed the game yet, opening its review can use one of your daily reviews.</p>
  <button class="btn" id="bm2copy" type="button">Copy bookmark code</button>
  <button class="btn" type="button" data-close>Done</button>
@@ -373,15 +374,17 @@ function makeEngine(src){
   w.onerror=e=>{clearTimeout(t);w.terminate();rej(e);if(job)job.rej(e)};
   w.onmessage=e=>{
    const l=String(e.data);
-   if(l.trim()==='readyok'){clearTimeout(t);res({stop:()=>w.terminate(),go:(fen,d)=>new Promise((r,j)=>{job={res:r,rej:j,L:{}};w.postMessage('position fen '+fen);w.postMessage('go depth '+d)})});return}
+   if(l.trim()==='readyok'){clearTimeout(t);res({stop:()=>w.terminate(),go:(fen,d)=>new Promise((r,j)=>{job={res:r,rej:j,L:{h:[]}};w.postMessage('ucinewgame');w.postMessage('position fen '+fen);w.postMessage('go depth '+d+' movetime 25000')})});return}
    if(!job)return;
    if(l.startsWith('info')&&l.includes(' pv ')&&!/bound/.test(l)){
-    const mp=+((l.match(/ multipv (\d+)/)||[0,1])[1]),m=l.match(/ score (cp|mate) (-?\d+)/);if(!m)return;
+    const dp=+l.match(/ depth (\d+)/)[1],mp=+((l.match(/ multipv (\d+)/)||[0,1])[1]),m=l.match(/ score (cp|mate) (-?\d+)/);if(!m)return;
     const v=+m[2];
-    job.L[mp]={cp:m[1]==='cp'?v:(v>0?10000:-10000),mate:m[1]==='mate'?v:null,pv:l.split(' pv ')[1].trim().split(/\s+/)};
+    const pv=l.split(' pv ')[1].trim().split(/\s+/),s=m[1]==='cp'?v:[v];
+    job.L[mp]={cp:m[1]==='cp'?v:(v>0?10000:-10000),mate:m[1]==='mate'?v:null,pv,s};
+    if(dp>=6){let x=job.L.h.find(y=>y[0]===dp);if(!x)job.L.h.push(x=[dp]);x[mp]=[pv[0],s]}
    }else if(l.startsWith('bestmove')){const j=job;job=null;j.res(j.L)}
   };
-  w.postMessage('uci');w.postMessage('setoption name MultiPV value 2');w.postMessage('isready');
+  w.postMessage('uci');w.postMessage('setoption name MultiPV value 3');w.postMessage('isready');
  });
 }
 /* Several engines share the positions, so a game takes a fraction of the time. Never more than half the cores. */
@@ -461,14 +464,30 @@ function torch(cp){
 const chance=(x,k,bend)=>100/(1+Math.exp(-k*x*(1+bend*Math.abs(x)/1000)));
 /* Without any rating in the PGN, use a level between beginner and strong. */
 function levelOf(head){const r=[head.WhiteElo,head.BlackElo].map(Number).filter(x=>x>0);return r.length?r.reduce((a,b)=>a+b)/r.length:1000}
-/* Opening book: openings.json holds a short key for every position in the lichess opening list and for positions that
-   come up often in games on chess.com. */
+/* Opening book: openings.json holds a short key for every position in chess.com's book, worked out from the opening links
+   of public games, plus the names of the lichess opening list. off: positions on the way to a book position that are not
+   book themselves. */
 let book=null;
 const bookKey=fen=>{let h=0x811c9dc5;for(const c of fen.split(' ').slice(0,2).join(' '))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(36)};
-function setBook(j){const pos=new Map();for(const x of j.pos.split(' ')){const [k,n]=x.split(':');pos.set(k,n===undefined?-1:+n)}book={names:j.names,pos}}
+function setBook(j){const pos=new Map();for(const x of j.pos.split(' ')){const [k,n]=x.split(':');pos.set(k,n===undefined?-1:+n)}book={names:j.names,pos,off:new Set((j.off||'').split(' '))}}
 async function loadBook(){if(book)return;try{const r=await fetch('openings.json');if(r.ok)setBook(await r.json())}catch(e){}}
+/* chess.com's games carry an opening link that often ends with the last book move, like "...-3.Bf4-Nf6-4.e3".
+   Gives that move's number in half-moves, or null when the link names no move of this game. */
+function linkEnd(url,moves){
+ const m=String(url||'').split('/openings/')[1]?.match(/(\d+)(\.\.\.|\.)([^.]+)$/),bare=x=>x.replace(/[+#=]/g,''),san=i=>moves[i]?bare(moves[i].san):null;
+ if(!m)return /\/openings\/Undefined$/.test(url||'')?0:null;
+ const i=2*m[1]-2,t=bare(m[3]),w=san(i),b=san(i+1);
+ return m[2]==='...'?(b===t?i+2:null):w===t?i+1:w&&b&&w+'-'+b===t?i+2:null;
+}
+/* For every move: does it reach a book position? A game can leave the book and come back by another order of moves. */
+function bookMoves(){
+ const {fens,moves}=G,end=linkEnd((G.head||{}).ECOUrl,moves),on=moves.map((m,i)=>{
+  if(!book)return false;const k=bookKey(fens[i+1]);
+  return end===null?book.pos.has(k)&&!book.off.has(k):i+1===end||i+1<end&&!book.off.has(k)});
+ return {end,on};
+}
 function classify(){
- const {fens,moves,res}=G,elo=levelOf(G.head||{}),k=steep(elo),beginner=elo<T.beginner;G.cls=[];G.opening='';let prevDrop=0,inBook=!!book,carried=null;
+ const {fens,moves,res}=G,elo=levelOf(G.head||{}),k=steep(elo),beginner=elo<T.beginner;G.cls=[];G.opening='';const BK=bookMoves();let prevDrop=0,carried=null;
  const win=(cp,mate)=>mate>0?100:mate<0?0:chance(torch(cp),k,.5);
  const acc=(cp,mate)=>chance(Math.max(-A.cap,Math.min(A.cap,mate?Math.sign(mate)*2500:torch(cp))),A.k,A.bend);
  moves.forEach((m,i)=>{
@@ -477,8 +496,8 @@ function classify(){
   /* When the best move was played, chess.com keeps the score it had, so lean towards it here as well. */
   const wb=win(carried==null||mate?b.cp:(1-T.carry)*b.cp+T.carry*carried,mate),wa=right?wb:win(after.cp,mateNow),drop=Math.max(0,wb-wa);
   let c,plain=false;
-  if(inBook){const n=book.pos.get(bookKey(fens[i+1]));if(n===undefined||drop>T.mistake)inBook=false;else if(n>=0)G.opening=book.names[n]}
-  if(inBook)c='Book';
+  const named=book?book.pos.get(bookKey(fens[i+1])):-1;if(named>=0)G.opening=book.names[named];
+  if(BK.on[i]&&(BK.end!==null||drop<=T.mistake))c='Book';
   else if(new Chess(fens[i]).moves().length===1)c='Forced';
   else if(right){
    /* Great: the only good move, unless the game is lost or won anyway. A capture has to be more than obvious, except in
@@ -516,9 +535,100 @@ function classify(){
    if(own>=2&&own>taken&&hanging(fens[i+1]).v>taken)c='Brilliant';
   }
   /* chess.com counts book moves as perfect in the accuracy score. */
-  const lost=c==='Book'||right?0:Math.max(0,acc(b.cp,mate)-acc(after.cp,mateNow));
-  G.cls.push({c,opening:G.opening,loss:1-Math.exp(-Math.pow(A.rate*lost,A.shape)),punish:prevDrop>=T.big,best,side:m.color});
+  const lost=right?0:Math.max(0,acc(b.cp,mate)-acc(after.cp,mateNow)),loss=1-Math.exp(-Math.pow(A.rate*lost,A.shape));
+  G.cls.push({c,opening:G.opening,loss:c==='Book'?0:loss,raw:loss,punish:prevDrop>=T.big,best,side:m.color});
   prevDrop=drop;carried=isTop&&!mate?-b.cp:null;
+ });
+}
+/* ---------- learned labels ---------- */
+/* Numbers that describe one move for the trained grader. s: a score as cp, or [mate]. All from the mover's side. */
+const LEARNED=['Brilliant','Great','Best','Forced','Excellent','Good','Inaccuracy','Mistake','Miss','Blunder','Book','Tricky'];
+const flipS=s=>Array.isArray(s)?[s[0]<=0?1-s[0]:-s[0]]:-s;
+const cpOf=s=>Array.isArray(s)?(s[0]>0?1:-1)*(3000-10*Math.min(50,Math.abs(s[0]))):Math.max(-2500,Math.min(2500,s));
+function moveFeatures(){
+ const {fens,moves,res}=G,h=G.head||{},elo=levelOf(h),k=steep(elo),own={w:+h.WhiteElo||elo,b:+h.BlackElo||elo};
+ const W=s=>Array.isArray(s)?(s[0]>0?100:0):chance(torch(s),k,.5),P='pnbrqk',L=LEARNED;
+ const raw=(r,n)=>r.l?(r.l[n]?r.l[n].s:null):n===0?(r.mate!=null?[r.mate]:r.cp):null;
+ const top=r=>r.over==='mate'?[0]:r.over?0:raw(r,0),out=[];
+ const at=(r,d)=>{let b=null;for(const x of r.h||[])if(x[0]<=d)b=x;return b};
+ let pd=0,pd2=0;const BK=bookMoves();
+ const boards=fens.map(f=>{let m=0,n=0;for(const c of f.split(' ')[0]){const v=VAL[c.toLowerCase()];if(v!==undefined){m+=(c<'a'?1:-1)*v;n+=v}}return[m,n]});
+ const turned=f=>{const p=f.split(' ');p[1]=p[1]==='w'?'b':'w';p[3]='-';return p.join(' ')};
+ const board=moves.map((m,i)=>{const g=new Chess(fens[i]);return{legal:g.moves().length,hb:g.in_check()?0:hanging(turned(fens[i])).v,hm:hanging(fens[i]).v,ha:hanging(fens[i+1]).v,see:see(new Chess(fens[i+1]),m.to)}});
+ moves.forEach((m,i)=>{
+  const x0=board[i],b=res[i],n=res[i+1],u=m.from+m.to+(m.promotion||''),lines=b.l||[],rank=lines.findIndex(x=>x.pv[0]===u),sb=top(b),sa=flipS(top(n)),s2=raw(b,1),s3=raw(b,2),mate=n.over==='mate';
+  const wb=W(sb),wa=rank===0||mate?wb:W(sa),w2=s2==null?-1:W(s2),w3=s3==null?-1:W(s3),drop=Math.max(0,wb-wa),q=G.cls[i],sgn=m.color==='w'?1:-1,cap=m.captured?VAL[m.captured]:0,prev=moves[i-1];
+  const f=[L.indexOf(q.c),elo,own[m.color],own[m.color]-own[m.color==='w'?'b':'w'],i,wb,wa,w2,w3,W(sa),wb-W(sa),drop,pd,pd2,rank<0?3:rank,lines.length];
+  f.push(cpOf(sb),cpOf(sa),s2==null?-4000:cpOf(s2),cpOf(sb)-cpOf(sa),s2==null?5000:cpOf(sb)-cpOf(s2),wb-w2,wb-w3,Array.isArray(sb)?sb[0]:0,Array.isArray(sa)?sa[0]:0,s2!=null&&Array.isArray(s2)?s2[0]:0);
+  /* How the engine's view changed while it searched deeper. */
+  let t1=0,inl=0,cnt=0,chg=0,last=null,gapS=0,gapN=0;const ds=(b.h||[]).filter(x=>x[0]>=8);
+  for(const x of ds){cnt++;const j=x.slice(1).findIndex(y=>y[0]===u);if(j===0)t1++;if(j>=0){inl++;gapS+=W(x[1][1])-W(x[1+j][1]);gapN++}if(last&&last!==x[1][0])chg++;last=x[1][0]}
+  f.push(cnt?t1/cnt:0,cnt?inl/cnt:0,chg,gapN?gapS/gapN:-1);
+  for(const d of [8,10,12,14,16]){const x=at(b,d),y=at(n,d);if(!x||!x[1]){f.push(-1,-1,wb);continue}const j=x.slice(1).findIndex(z=>z[0]===u),wx=W(x[1][1]),wy=y&&y[1]?W(flipS(y[1][1])):wa;f.push(j<0?3:j,wx-wy,wx)}
+  const half=ds.slice(-6).map(x=>W(x[1][1]));f.push(half.length?Math.max(...half)-Math.min(...half):0);
+  const na=(n.h||[]).slice(-6).filter(x=>x[1]).map(x=>W(flipS(x[1][1])));f.push(na.length?Math.max(...na)-Math.min(...na):0,na.length?na.reduce((a,c)=>a+c,0)/na.length-wa:0);
+  /* The score this position already had one move earlier. */
+  const back=i?W(flipS(top(res[i-1]))):wb;f.push(wb-back,i&&res[i-1].l&&res[i-1].l[0]&&prev&&res[i-1].l[0].pv[0]===prev.from+prev.to+(prev.promotion||'')?1:0);
+  /* Material: on the board, in the exchange, and along both lines. */
+  const npv=n.l&&n.l[0]?n.l[0].pv:[],bpv=lines[0]?lines[0].pv:[],mine=[u,...npv];
+  f.push(P.indexOf(m.piece),cap,m.promotion?1:0,/[+#]/.test(m.san)?1:0,x0.legal,boards[i][0]*sgn,boards[i][1],x0.ha,x0.hb,x0.hm,x0.see,x0.ha-cap,x0.see-cap);
+  const m2=material(fens[i],mine.slice(0,2)),m4=material(fens[i],mine.slice(0,4)),m10=material(fens[i],mine.slice(0,10)),b2=material(fens[i],bpv.slice(0,2)),b4=material(fens[i],bpv.slice(0,4)),b10=material(fens[i],bpv.slice(0,10));
+  f.push(m2,m4,m10,b2,b4,b10,b4-m4,b10-m10);
+  f.push(prev&&prev.captured?VAL[prev.captured]:0,prev&&prev.to===m.to?1:0,prev&&/\+/.test(prev.san)?1:0,i>1&&moves[i-2].to===m.from?1:0);
+  /* What the opponent did next. */
+  const nx=moves[i+1],nr=nx&&n.l?n.l.findIndex(x=>x.pv[0]===nx.from+nx.to+(nx.promotion||'')):-2;f.push(nr,n.l?n.l.length:0,n.l&&n.l[1]?W(n.l[0].s)-W(n.l[1].s):-1);
+  /* Opening book. */
+  const key=bookKey(fens[i+1]);f.push(BK.on[i]?1:0,BK.end===null?0:i+1<BK.end?1:i+1===BK.end?2:3,!book?0:book.off.has(key)?-1:book.pos.has(key)?1:0,i&&BK.on[i-1]?1:0);
+  out.push(f.map(v=>Math.round(v*1000)/1000));pd2=pd;pd=drop;
+ });
+ return out;
+}
+/* A model trained on chess.com's labels (labels.json): decision trees, one group per label, plus small neural networks that
+   also see the moves around each move. Without it the rules above stand. */
+let model=null;
+const unpack=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
+function setModel(m){
+ for(const n of m.net?m.net.nets:[]){
+  /* Weights are stored in 8 bits with one scale per row. */
+  for(const l of ['in','c0','c1','f0','f1','out']){const q=new Int8Array(unpack(n[l].w)),s=new Float32Array(unpack(n[l].s)),c=q.length/s.length;n[l]={w:Float32Array.from(q,(v,i)=>v*s[Math.floor(i/c)]),b:new Float32Array(unpack(n[l].b))}}
+  n.n=n.n.map(x=>({w:new Float32Array(unpack(x.w)),b:new Float32Array(unpack(x.b))}));
+ }
+ model=m;
+}
+async function loadModel(){if(model)return;try{const r=await fetch('labels.json');if(r.ok)setModel(await r.json())}catch(e){}}
+const share=v=>{const top=Math.max(...v),e=v.map(x=>Math.exp(x-top)),t=e.reduce((a,b)=>a+b,0);return e.map(x=>x/t)};
+function vote(x){
+ const p=new Array(model.k).fill(0);
+ model.trees.forEach((t,j)=>{let i=0;const at=n=>3*n;for(;;){const f=t[at(i)];if(f<0){p[j%model.k]+=t[at(i)+1];return}i=x[f]<=t[at(i)+1]?i+1:t[at(i)+2]}});
+ return p;
+}
+/* rows: the numbers of every move in the game. Gives one list of label chances per move and network. */
+function think(rows,n){
+ const {h,mean,std}=model.net,relu=v=>v>0?v:0,clip=v=>Math.max(-4,Math.min(4,v));
+ const mul=(l,x,y=l.b.length)=>{const o=new Float32Array(y),c=x.length;for(let i=0;i<y;i++){let t=l.b[i];for(let j=0;j<c;j++)t+=l.w[i*c+j]*x[j];o[i]=t}return o};
+ const even=(l,x)=>{let m=0,v=0;for(const a of x)m+=a;m/=x.length;for(const a of x)v+=(a-m)**2;const d=Math.sqrt(v/x.length+1e-5);return x.map((a,i)=>(a-m)/d*l.w[i]+l.b[i])};
+ const input=rows.map(r=>{const z=r.slice(1),all=[...z,...z.map(v=>Math.sign(v)*Math.log1p(Math.abs(v)))];return[...Array.from({length:12},(_,i)=>i===r[0]?1:0),...all.map((v,i)=>clip((v-mean[i])/std[i]))]});
+ /* The networks were trained with empty moves after the end of a game. */
+ for(let i=0;i<3;i++)input.push(new Array(input[0].length).fill(0));
+ let H=input.map(x=>even(n.n[4],mul(n.in,x)).map(relu));
+ for(let k=0;k<2;k++){
+  const e=H.map(x=>even(n.n[2*k],x)),l=n['c'+k];
+  H=H.map((x,t)=>{const o=new Float32Array(h);for(let i=0;i<h;i++){let v=l.b[i];for(let d=0;d<3;d++){const y=e[t+d-1];if(y)for(let j=0;j<h;j++)v+=l.w[(i*h+j)*3+d]*y[j]}o[i]=x[i]+relu(v)}return o});
+  H=H.map(x=>{const y=mul(n['f'+k],even(n.n[2*k+1],x));return x.map((v,i)=>v+relu(y[i]))});
+ }
+ return H.slice(0,rows.length).map(x=>share(Array.from(mul(n.out,x))));
+}
+function relabel(){
+ if(!model||!G.res.some(r=>r.l))return;
+ const BK=bookMoves(),deep=Math.max(...G.res.map(r=>r.h&&r.h.length?r.h[r.h.length-1][0]:0));
+ const rows=moveFeatures().map(x=>[...x,deep]),nets=model.net?model.net.nets.map(n=>think(rows,n)):[];
+ rows.forEach((x,i)=>{
+  const q=G.cls[i],p=share(vote(x)).map((v,j)=>v+nets.reduce((t,n)=>t+n[i][j],0)/(nets.length||1));if(q.c==='Forced'){return}
+  const ban=n=>{p[LEARNED.indexOf(n)]=-1e9};ban('Forced');
+  if(BK.end!==null){if(i+1===BK.end){q.c='Book';q.loss=0;return}if(i+1>BK.end)ban('Book')}else if(!BK.on[i])ban('Book');
+  /* Never fault the move the engine would play itself. */
+  if(q.best===G.moves[i].from+G.moves[i].to+(G.moves[i].promotion||''))['Good','Inaccuracy','Mistake','Miss','Blunder'].forEach(ban);
+  q.c=LEARNED[p.indexOf(Math.max(...p))];q.loss=q.c==='Book'?0:q.raw;
  });
 }
 /* ---------- chess.com's own review ---------- */
@@ -827,7 +937,7 @@ async function analyze(p,gid){
  const id=++token;halt();line=null;curId=gid||null;
  const want=name.toLowerCase(),b=(p.head.Black||'').toLowerCase()===want,w=(p.head.White||'').toLowerCase()===want;
  G={...p,res:[],cls:[],me:b&&!w?'b':'w'};flip=G.me==='b';ply=0;phase='loading';
- $('msg').textContent='';$('vs').textContent=`${player('w')} vs ${player('b')}`;$('status').textContent='Starting the engine...';$('prog').style.transform='scaleX(0)';$('g0').innerHTML='';
+ $('msg').textContent=$('getmsg').textContent='';$('vs').textContent=`${player('w')} vs ${player('b')}`;$('status').textContent='Starting the engine...';$('prog').style.transform='scaleX(0)';$('g0').innerHTML='';
  render(true);if(scrollY)scrollTo(0,0);
  await active;if(id!==token)return;
  active=(async()=>{
@@ -836,19 +946,19 @@ async function analyze(p,gid){
    const work=async e=>{
     while(k<N&&id===token){
      const i=k++,g=new Chess(fens[i]);
-     if(g.in_checkmate())res[i]={cp:-10000,mate:0};
-     else if(g.game_over())res[i]={cp:0};
-     else{const L=await e.go(fens[i],d),a=L[1]||{cp:0,pv:null};res[i]={cp:a.cp,mate:a.mate,pv:a.pv,cp2:L[2]?L[2].cp:null,mate2:L[2]?L[2].mate:null}}
+     if(g.in_checkmate())res[i]={cp:-10000,mate:0,over:'mate'};
+     else if(g.game_over())res[i]={cp:0,over:'draw'};
+     else{const L=await e.go(fens[i],d),a=L[1]||{cp:0,pv:null};res[i]={cp:a.cp,mate:a.mate,pv:a.pv,cp2:L[2]?L[2].cp:null,mate2:L[2]?L[2].mate:null,l:[1,2,3].filter(n=>L[n]).map(n=>({s:L[n].s,pv:L[n].pv.slice(0,12)})),h:L.h}}
      if(id!==token)return;
      done++;$('prog').style.transform=`scaleX(${done/N})`;$('status').textContent=`Checked ${done} of ${N} positions`;drawGraph('g0');
     }
    };
    onDownload=n=>{if(id!==token)return;$('prog').style.transform=`scaleX(${n/ENGINE.size})`;$('status').textContent=`Getting Stockfish 19: ${Math.round(n/1048576)} of ${Math.round(ENGINE.size/1048576)} MB. You only wait for this once.`};
-   const [E]=await Promise.all([engines(),loadBook()]);onDownload=null;if(id!==token)return;
+   const [E]=await Promise.all([engines(),loadBook(),loadModel()]);onDownload=null;if(id!==token)return;
    $('prog').style.transform='scaleX(0)';
    await Promise.all(E.map(work));
    if(id!==token)return;
-   classify();saveScore();phase='report';ply=G.moves.length;render();
+   classify();relabel();saveScore();phase='report';ply=G.moves.length;render();
   }catch(err){
    if(pool)pool.forEach(e=>e.stop());pool=null;
    if(id!==token)return;
@@ -865,12 +975,17 @@ function openReview(rec,gid){
 }
 $('useown').onclick=()=>analyze({fens:G.fens,moves:G.moves,head:G.head},curId);
 /* chess.com's review page for a game from the list, or for any game when none is open. */
+function placeOf(gid){const g=games.find(x=>x.id===gid);return{id:(gid||'').replace(/^[ck]/,''),kind:{c:'computer',k:'coach'}[(gid||'')[0]]||(g&&/\/daily\//.test(g.url)?'daily':'live')}}
 function askReview(){
- const id=(curId||'').replace(/^[ck]/,''),g=games.find(x=>x.id===curId),kind={c:'computer',k:'coach'}[(curId||'')[0]]||(g&&/\/daily\//.test(g.url)?'daily':'live'),known=phase==='report'&&/^\d+$/.test(id);
+ const {id,kind}=placeOf(curId),known=phase==='report'&&/^\d+$/.test(id);
  $('getlink').hidden=!known;$('getany').hidden=known;if(known)$('getlink').href=`https://www.chess.com/analysis/game/${kind}/${id}/review`;
  $('dRev').showModal();
 }
-$('imp').onclick=$('getrev').onclick=askReview;
+$('imp').onclick=askReview;
+$('getrev').onclick=()=>{
+ if(!hasExtension()||!curId)return askReview();
+ const old=G,gid=curId;fetchReview(gid,{fens:G.fens,moves:G.moves,head:G.head},()=>{G=old;curId=gid;flip=G.me==='b';phase='report';ply=G.moves.length;render(true);$('getmsg').textContent='chess.com did not give a review for this game.'});
+};
 /* Returns an error message, or nothing if the game was loaded. */
 function loadText(txt){
  txt=String(txt||'').replace(/^\uFEFF/,'').trim();
@@ -970,7 +1085,7 @@ function fromBot([id,end,w,we,b,be,res,tcn]){
 function moveCount(pgn){const n=pgn.split('\n\n').pop().replace(/\{[^}]*\}/g,'').match(/\d+(?=\.)/g);return n?+n.pop():0}
 function fromApi(g){
  const [base,inc]=g.time_control.split('+'),m=/^\d+$/.test(base)?(+base<60?base+' sec':+(base/60).toFixed(1)+(inc?' + '+inc:' min')):(g.time_control.split('/')[1]/86400)+' day';
- return {id:g.url.split('/').pop(),url:g.url,end:g.end_time,w:g.white.username,we:g.white.rating,b:g.black.username,be:g.black.rating,res:g.white.result==='win'?1:g.black.result==='win'?-1:0,bot:false,time:m,n:moveCount(g.pgn),pgn:g.pgn};
+ return {id:g.url.split('/').pop(),url:g.url,end:g.end_time,w:g.white.username,we:g.white.rating,b:g.black.username,be:g.black.rating,res:g.white.result==='win'?1:g.black.result==='win'?-1:0,bot:false,time:m,n:moveCount(g.pgn),reviewed:!!g.accuracies,pgn:g.pgn};
 }
 /* chess.com packs each move into two characters: the from square and the to square. */
 const TCN='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?{~}(^)[_]@#$,./&-*++=';
@@ -1002,7 +1117,8 @@ async function getJson(u){
 async function more(id,want){
  let got=0;
  while(months.length&&got<want){
-  const j=await getJson(months[months.length-1]);if(id!==loadId)return;
+  let j;try{j=await getJson(months[months.length-1])}catch(e){if(!/no chess.com player/.test(e.message))throw e;j={games:[]}}
+  if(id!==loadId)return;
   months.pop();
   const a=j.games.filter(g=>g.rules==='chess'&&g.pgn&&!/\[SetUp "1"\]/.test(g.pgn)).map(fromApi);got+=a.length;games.push(...a);
  }
@@ -1036,7 +1152,7 @@ function drawGames(){
  for(const b of $('kind').children)b.setAttribute('aria-pressed',b.dataset.v===kind);
  $('list').innerHTML=L.map(g=>{
   const white=g.w.toLowerCase()===me,opp=white?g.b:g.w,elo=white?g.be:g.we,r=white?g.res:-g.res,s=scores[g.id];
-  return `<button type="button" class="game" data-id="${esc(g.id)}"><i class="${r>0?'win':r<0?'loss':'draw'}">${r>0?'Win':r<0?'Loss':'Draw'}</i><span><b>${esc(opp)}</b> <small>${esc(elo||'')}</small><small class="sub"><u class="${white?'w':'b'}" title="You played ${white?'White':'Black'}"></u>${esc(g.time)} · ${ago(g.end)} · ${+g.n} moves${reviewOf(g.id)?' · chess.com review':''}</small></span><em>${s?(+s[white?0:1]).toFixed(1)+'%':'Review'}</em></button>`;
+  return `<button type="button" class="game" data-id="${esc(g.id)}"><i class="${r>0?'win':r<0?'loss':'draw'}">${r>0?'Win':r<0?'Loss':'Draw'}</i><span><b>${esc(opp)}</b> <small>${esc(elo||'')}</small><small class="sub"><u class="${white?'w':'b'}" title="You played ${white?'White':'Black'}"></u>${esc(g.time)} · ${ago(g.end)} · ${+g.n} moves${reviewOf(g.id)?' · chess.com review':g.reviewed?' · reviewed on chess.com':''}</small></span><em>${s?(+s[white?0:1]).toFixed(1)+'%':'Review'}</em></button>`;
  }).join('')||(loading?'':`<p class="mute">${kind==='bot'?'No bot games yet.':'No games here yet.'}</p>`);
  $('gload').hidden=!loading;
  $('older').hidden=loading||!months.length||kind==='bot';
@@ -1050,7 +1166,8 @@ function pick(id){
  try{
   if(saved){loadBook().then(()=>openReview(saved,id)).catch(()=>{});return}
   const p=g.tcn?{...decode(g.tcn),head:{White:g.w,Black:g.b,WhiteElo:String(g.we||''),BlackElo:String(g.be||''),Result:g.res>0?'1-0':g.res<0?'0-1':'1/2-1/2'}}:parse(g.pgn);
-  analyze(p,g.id);
+  if(g.reviewed&&hasExtension())fetchReview(g.id,p,()=>{analyze(p,g.id);$('getmsg').textContent='chess.com did not give its review, so this one is from Stockfish.'});
+  else analyze(p,g.id);
  }catch(e){$('gmsg').textContent=e.message}
 }
 function saveScore(){
@@ -1073,22 +1190,38 @@ function takeBots(){
 }
 /* The bookmark opens this page with one review after the #, which never leaves the browser. */
 const reviewOf=id=>{const r=mem.get('review.'+id,null);return r&&Array.isArray(r.moves)&&r.head?r:null};
+async function importReview(kind,id,head,data,still=()=>true){
+ if(!/^\d+$/.test(id)||!['live','daily','computer','coach'].includes(kind)||!head)throw new Error('unknown data');
+ const packed=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),bytes=new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ const rec=readReview(bytes),gid=({computer:'c',coach:'k'}[kind]||'')+id,bot=bots().find(g=>g.id===gid);
+ rec.head={};for(const k of ['White','Black','WhiteElo','BlackElo'])if(head[k])rec.head[k]=(kind==='computer'?cleanBot(head[k]):String(head[k])).slice(0,60);
+ if(bot)rec.head={White:bot.w,Black:bot.b,WhiteElo:String(bot.we||''),BlackElo:String(bot.be||'')};
+ rec.head.Result=rec.result;
+ await loadBook();reviewGame(rec);mem.set('review.'+gid,rec);if(still())openReview(rec,gid);
+}
 function takeReview(){
  if(!location.hash.startsWith('#review='))return false;
  const raw=location.hash.slice(8);history.replaceState(null,'',location.pathname+location.search);
  (async()=>{
-  try{
-   const [v,kind,id,head,data]=JSON.parse(decodeURIComponent(raw));
-   if(v!==1||!/^\d+$/.test(id)||!['live','daily','computer','coach'].includes(kind)||!head)throw new Error('unknown data');
-   const packed=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),bytes=new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-   const rec=readReview(bytes),gid=({computer:'c',coach:'k'}[kind]||'')+id,bot=bots().find(g=>g.id===gid);
-   rec.head={};for(const k of ['White','Black','WhiteElo','BlackElo'])if(head[k])rec.head[k]=(kind==='computer'?cleanBot(head[k]):String(head[k])).slice(0,60);
-   if(bot)rec.head={White:bot.w,Black:bot.b,WhiteElo:String(bot.we||''),BlackElo:String(bot.be||'')};
-   rec.head.Result=rec.result;
-   await loadBook();openReview(rec,gid);mem.set('review.'+gid,rec);
-  }catch(e){home();$(user?'gmsg':'msg').textContent='The chess.com review could not be read. Open it on chess.com and click the bookmark again.'}
+  try{const [v,kind,id,head,data]=JSON.parse(decodeURIComponent(raw));if(v!==1)throw new Error('unknown data');await importReview(kind,id,head,data)}
+  catch(e){home();$(user?'gmsg':'msg').textContent='The chess.com review could not be read. Open it on chess.com and click the bookmark again.'}
  })();
  return true;
+}
+/* The browser extension (folder extension/ in the repo) can fetch a review without leaving this page. */
+const hasExtension=()=>document.documentElement.dataset.reviews==='1';
+let asks=0;
+const askExtension=(kind,id)=>new Promise((ok,no)=>{
+ const ask=++asks,end=(f,v)=>{removeEventListener('message',hear);clearTimeout(t);f(v)},t=setTimeout(()=>end(no,new Error('timeout')),50000);
+ const hear=e=>{if(e.source!==window||e.origin!==location.origin||!e.data||e.data.knightline!=='got'||e.data.ask!==ask)return;e.data.data?end(ok,e.data.data):end(no,new Error(e.data.error||'no answer'))};
+ addEventListener('message',hear);postMessage({knightline:'get',ask,kind,id},location.origin);
+});
+/* Shows chess.com's review of a game, or calls instead() when chess.com has none to give. */
+async function fetchReview(gid,p,instead){
+ const {kind,id}=placeOf(gid),t=++token;halt();line=null;curId=gid;
+ G={...p,res:[],cls:[],me:'w'};flip=false;ply=0;phase='loading';
+ $('vs').textContent=`${player('w')} vs ${player('b')}`;$('status').textContent="Getting chess.com's own review...";$('prog').style.transform='scaleX(0)';$('g0').innerHTML='';render(true);
+ try{await importReview(kind,id,p.head,await askExtension(kind,id),()=>t===token)}catch(e){if(t===token)instead()}
 }
 const takeHash=()=>takeBots()||takeReview();
 $('fUser').onsubmit=e=>{e.preventDefault();$('msg').textContent='';kind='all';openUser($('uname').value)};
